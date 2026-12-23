@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" id="meta-theme-color" content="#0B132B" />
+  <meta name="description" content="K Smart Fleet Hub — ไพลินคู่ใจครูไก่ สมุดพกดูแลรถอัจฉริยะ Offline-First สำหรับ Nevo Q05 Ultra และเจ้านิล Triton 4WD" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="K Smart Fleet" />
+
+  <title>K Smart Fleet Hub — ไพลินคู่ใจครูไก่</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
+
+  <!-- Fonts (Cached for Offline via Service Worker, graceful system fallback) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet.js via CDN for OpenStreetMap -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" crossorigin=""></script>
+
+  <!-- Cockpit Custom Styles & Dual Themes -->
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body data-theme="nevo">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Top App Header -->
+  <header class="sticky top-0 z-50 backdrop-blur-lg bg-slate-950/65 border-b border-white/10">
+    <div class="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-2xl flex items-center justify-center font-extrabold text-xl shadow-lg shrink-0"
+             style="background: var(--fab-gradient); color: #06101F;" aria-hidden="true">
+          K
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">K Smart Fleet Hub</h1>
+            <span id="network-pill" class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 shrink-0">
+              <span class="pulse-dot"></span>
+              <span id="network-pill-text">พร้อมใช้งาน</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">ไพลินคู่ใจครูไก่ • สมุดพกดูแลรถอัจฉริยะ</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-open-sos" type="button" class="btn-danger px-3.5 text-xs sm:text-sm" aria-label="เปิดคู่มือและเบอร์โทรฉุกเฉิน">
+          <span>🚨</span>
+          <span>ฉุกเฉิน</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Shell -->
+  <main class="max-w-5xl mx-auto px-4 pt-4 pb-6 space-y-5">
+
+    <!-- =====================================================================
+         TAB 1: หน้าหลัก (HOME COCKPIT)
+         ===================================================================== -->
+    <section id="tab-home" class="tab-panel active space-y-4" aria-label="หน้าหลัก">
+
+      <!-- Multi-Vehicle Switcher Bar -->
+      <div class="cockpit-card p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">สลับรถที่กำลังใช้งาน</span>
+          <button id="btn-home-add-vehicle" type="button" class="text-xs font-bold theme-text-secondary px-3 min-h-[48px] rounded-xl hover:bg-white/5">
+            + เพิ่มรถ
+          </button>
+        </div>
+        <div id="vehicle-switcher-list" class="chip-row">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </div>
+
+      <!-- Active Vehicle Hero Cockpit Banner -->
+      <div id="home-vehicle-hero" class="cockpit-card cockpit-card-accent p-5">
+        <!-- Rendered dynamically by app.js -->
+      </div>
+
+      <!-- 4 Core KPI Cards (Tabular Numbers) -->
+      <div id="home-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- Rendered dynamically by app.js -->
+      </div>
+
+      <!-- 50,000 km Warranty Progress Bar & Pace Guard Card -->
+      <div id="home-pace-guard-card" class="cockpit-card p-5 space-y-3">
+        <!-- Rendered dynamically by app.js -->
+      </div>
+
+      <!-- Two-Column Responsive Row: Maintenance Alerts & Efficiency Trend -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Maintenance Alert Bells -->
+        <div class="cockpit-card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">🔔</span>
+              <div>
+                <h2 class="text-sm font-bold">กระดิ่งแจ้งเตือนบำรุงรักษา</h2>
+                <p class="text-[11px] text-slate-400">ติดตามรอบเช็กระยะ & ความปลอดภัย</p>
+              </div>
+            </div>
+            <button id="btn-add-alert" type="button" class="btn-secondary text-xs px-3">
+              + เพิ่มแจ้งเตือน
+            </button>
+          </div>
+          <div id="home-alerts-list" class="space-y-2.5">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- Consumption Trend Chart -->
+        <div class="cockpit-card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">สถิติอัตราสิ้นเปลืองพลังงานเฉลี่ย</h2>
+              <p class="text-[11px] text-slate-400" title="ระบบจะเว้นช่วงคำนวณอัตโนมัติหากมีการติ๊ก 'ลืมจดครั้งก่อน' เพื่อความแม่นยำ">คำนวณอัตโนมัติจากการชาร์จหรือเติมน้ำมันเต็มรอบ</p>
+            </div>
+            <span id="home-chart-unit-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-lg theme-bg-secondary-soft theme-text-secondary shrink-0">
+              km/kWh
+            </span>
+          </div>
+          <div class="h-52 relative">
+            <canvas id="home-efficiency-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Activity Logs -->
+      <div class="cockpit-card p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold">ประวัติการชาร์จ / เติมน้ำมันล่าสุด</h2>
+            <p class="text-[11px] text-slate-400">แยกบันทึก V2L ออกจากอัตราสิ้นเปลืองขับขี่โดยอัตโนมัติ</p>
+          </div>
+          <button id="btn-home-quicklog" type="button" class="btn-primary text-xs px-3.5">
+            + จดไวตอนนี้
+          </button>
+        </div>
+        <div id="home-recent-logs" class="space-y-2.5">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 2: แผนที่เรดาร์ (SOUTHERN HIGHWAY RADAR MAP)
+         ===================================================================== -->
+    <section id="tab-map" class="tab-panel space-y-4" aria-label="แผนที่เรดาร์">
+
+      <!-- 15-Minute DC Fast Charge Countdown Timer (Nevo Q05 Ultra 30-80% in 15 mins) -->
+      <div class="cockpit-card cockpit-card-accent p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-lg">⏱️</span>
+              <h2 class="text-sm font-extrabold">นาฬิกานับถอยหลังชาร์จเร็ว DC 15 นาที</h2>
+            </div>
+            <p class="text-[11px] text-slate-400">Nevo Q05 Ultra รองรับ DC 162 kW (30–80% ใน 15 นาที)</p>
+          </div>
+          <div id="dc-timer-display" class="mono-nums text-3xl sm:text-4xl font-extrabold tracking-tight theme-text-primary">
+            15:00
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div id="dc-timer-progress" class="progress-fill" style="width: 100%; background: var(--fab-gradient);"></div>
+        </div>
+
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          <button id="btn-timer-start" type="button" class="btn-primary text-xs sm:text-sm col-span-2 sm:col-span-2">▶ เริ่มนับถอยหลัง</button>
+          <button id="btn-timer-reset" type="button" class="btn-secondary text-xs sm:text-sm">↺ รีเซ็ต</button>
+          <button type="button" class="btn-secondary text-xs timer-preset-btn" data-mins="15">15 นาที</button>
+          <button type="button" class="btn-secondary text-xs timer-preset-btn" data-mins="20">20 นาที</button>
+          <button type="button" class="btn-secondary text-xs timer-preset-btn" data-mins="30">30 นาที</button>
+        </div>
+      </div>
+
+      <!-- Radar Filter Controls -->
+      <div class="cockpit-card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold">เรดาร์ทางหลวงสายใต้ — ชุมพร (ทล.4 / ทล.41)</h2>
+            <p class="text-[11px] text-slate-400">พิกัดศูนย์กลาง 10.2354, 99.0864 • ตู้ DC 120–360 kW & จุดกล้องความเร็ว</p>
+          </div>
+          <button id="btn-map-center-gps" type="button" class="btn-secondary text-xs px-3">
+            📍 ตำแหน่งฉัน
+          </button>
+        </div>
+
+        <div id="map-filter-chips" class="chip-row">
+          <button type="button" class="filter-chip active" data-filter="all">🛰️ ทั้งหมด</button>
+          <button type="button" class="filter-chip" data-filter="upbound">⬆️ ขาขึ้น กทม.</button>
+          <button type="button" class="filter-chip" data-filter="downbound">⬇️ ขาล่อง ใต้</button>
+          <button type="button" class="filter-chip" data-filter="dc-high">⚡ DC 120–360 kW</button>
+          <button type="button" class="filter-chip" data-filter="camera">📸 กล้องความเร็ว</button>
+        </div>
+
+        <!-- Leaflet Interactive Map -->
+        <div class="relative">
+          <div id="radar-map"></div>
+          <div id="map-offline-banner" class="hidden mt-2 text-xs text-amber-300 bg-amber-500/15 border border-amber-400/35 rounded-xl px-3 py-2">
+            โหมดออฟไลน์: แผนที่ภาพพื้นหลังอาจไม่โหลด แต่รายชื่อสถานี DC พิกัด และปุ่มนำทาง Google Maps ด้านล่างใช้งานได้ครบ 100%
+          </div>
+        </div>
+      </div>
+
+      <!-- Station & Camera List Cards with Google Maps Deep-Link -->
+      <div class="cockpit-card p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold">จุดชาร์จ DC และจุดเตือนความเร็วตามตัวกรอง</h3>
+          <span id="radar-count-badge" class="text-xs font-bold theme-text-secondary tabular-nums">0 จุด</span>
+        </div>
+        <div id="radar-station-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 4: ทริป / คาร์บอน (TRIPS, REIMBURSEMENT & TCO)
+         ===================================================================== -->
+    <section id="tab-trips" class="tab-panel space-y-4" aria-label="ทริปและคาร์บอน">
+
+      <!-- CO2 Emission Offset Hero Counter -->
+      <div id="trips-co2-hero" class="cockpit-card cockpit-card-accent p-5">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Government Reimbursement Rate Calculator (4 THB/km) -->
+      <div class="cockpit-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold">💰 เครื่องคำนวณค่าเบิกราชการ & ส่วนต่างความคุ้มค่า</h2>
+            <p class="text-[11px] text-slate-400">มาตรฐาน 4 บาท/กม. เปรียบเทียบต้นทุน Nevo Q05 Ultra กับ เจ้านิล</p>
+          </div>
+          <button id="btn-calc-from-cbt" type="button" class="btn-secondary text-xs px-3">
+            ดึงระยะทริป CBT (5,000 กม.)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="calc-distance" class="block text-xs font-semibold text-slate-300 mb-1">ระยะทางภารกิจ (กม.)</label>
+            <input id="calc-distance" type="number" inputmode="decimal" step="10" min="0" value="5000" class="cockpit-input tabular-nums" />
+          </div>
+          <div>
+            <label for="calc-rate" class="block text-xs font-semibold text-slate-300 mb-1">อัตราเบิกราชการ (บาท/กม.)</label>
+            <input id="calc-rate" type="number" inputmode="decimal" step="0.5" min="0" value="4" class="cockpit-input tabular-nums" />
+          </div>
+        </div>
+
+        <div id="reimbursement-result" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- Interactive TCO Comparison Chart -->
+      <div class="cockpit-card p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold">📊 กราฟเปรียบเทียบ TCO: Nevo Q05 Ultra (EV) vs เจ้านิล (Diesel)</h2>
+            <p class="text-[11px] text-slate-400">เปรียบเทียบค่าพลังงานต่อทริป และต้นทุนรวมรายปี (25,000 กม. + บำรุงรักษา)</p>
+          </div>
+        </div>
+        <div class="h-64 relative">
+          <canvas id="tco-comparison-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Multi-Region Campaign Manager -->
+      <div class="cockpit-card p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold">🗺️ แผนทริป & แคมเปญหลายภูมิภาค</h2>
+            <p class="text-[11px] text-slate-400">ติดตามความคืบหน้าทริป CBT 6 ภูมิภาค 5,000 กม. และงานลงพื้นที่</p>
+          </div>
+          <button id="btn-open-add-trip" type="button" class="btn-primary text-xs px-3.5">
+            + สร้างทริปใหม่
+          </button>
+        </div>
+        <div id="trips-campaign-list" class="space-y-3">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 5: สมุดประจำรถ (GARAGE, CHECKLIST, SOH, GLOVEBOX & BACKUP)
+         ===================================================================== -->
+    <section id="tab-garage" class="tab-panel space-y-4" aria-label="สมุดประจำรถ">
+
+      <!-- Garage Header + Add New Vehicle CTA -->
+      <div class="cockpit-card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold">🚘 สมุดประจำรถ & คลังข้อมูลรถคู่ใจ</h2>
+          <p id="garage-active-label" class="text-xs text-slate-400">กำลังดูข้อมูล: Nevo Q05 Ultra</p>
+        </div>
+        <button id="btn-garage-add-vehicle" type="button" class="btn-primary text-sm px-4">
+          + เพิ่มรถคันใหม่
+        </button>
+      </div>
+
+      <!-- Garage Sub-tabs -->
+      <div id="garage-subtabs" class="flex items-center space-x-2 overflow-x-auto no-scrollbar py-1 px-1 whitespace-nowrap">
+        <button type="button" class="subtab-btn active" data-subtab="checklist">✓ ตรวจรับรถ</button>
+        <button type="button" class="subtab-btn" data-subtab="battery">🔋 แบตเตอรี่</button>
+        <button type="button" class="subtab-btn" data-subtab="glovebox">📁 เอกสารรถ</button>
+        <button type="button" class="subtab-btn" data-subtab="backup">💾 สำรองข้อมูล</button>
+      </div>
+
+      <!-- Sub-panel 1: Day-1 30-Point Inspection Checklist -->
+      <div id="garage-panel-checklist" class="garage-subpanel cockpit-card p-5 space-y-4">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Sub-panel 2: Battery SOH & 12V Tracker -->
+      <div id="garage-panel-battery" class="garage-subpanel hidden cockpit-card p-5 space-y-4">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Sub-panel 3: Digital Glovebox + Emergency Playbooks + Speed Dial -->
+      <div id="garage-panel-glovebox" class="garage-subpanel hidden space-y-4">
+        <div id="glovebox-details-card" class="cockpit-card p-5 space-y-4">
+          <!-- Rendered dynamically -->
+        </div>
+        <div class="cockpit-card p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold">🚨 คู่มือและเบอร์โทรฉุกเฉิน</h3>
+              <p class="text-[11px] text-slate-400">ใช้งานได้แม้ไม่มีอินเทอร์เน็ต</p>
+            </div>
+            <button id="btn-garage-copy-gps" type="button" class="btn-secondary text-xs px-3">
+              📍 คัดลอกพิกัด GPS
+            </button>
+          </div>
+          <div id="garage-emergency-playbooks" class="space-y-2.5"></div>
+        </div>
+        <div class="cockpit-card p-5 space-y-3">
+          <h3 class="text-sm font-extrabold">📞 สมุดโทรด่วนฉุกเฉิน (กดโทรได้ทันที)</h3>
+          <div id="garage-speed-dial"></div>
+        </div>
+      </div>
+
+      <!-- Sub-panel 4: Full Database Export / Import -->
+      <div id="garage-panel-backup" class="garage-subpanel hidden cockpit-card p-5 space-y-4">
+        <div>
+          <h3 class="text-base font-extrabold">💾 สำรองและกู้คืนข้อมูล</h3>
+          <p class="text-xs text-slate-400 mt-1">เก็บไฟล์สำรองไว้ใน Google Drive หรือเครื่องใหม่ และส่งออกตารางเปิดใน Excel ได้ทันที</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button id="btn-export-json" type="button" class="btn-primary text-sm">
+            ⬇️ บันทึกไฟล์สำรอง
+          </button>
+          <button id="btn-export-csv" type="button" class="btn-secondary text-sm">
+            📊 ส่งออกไฟล์ Excel
+          </button>
+        </div>
+
+        <div class="cockpit-subcard p-4 space-y-3">
+          <h4 class="text-sm font-bold">⬆️ กู้คืนจากไฟล์สำรอง</h4>
+          <p class="text-xs text-slate-400">เลือกไฟล์สำรองที่เคยบันทึกไว้จากแอป K Smart Fleet Hub เพื่อกู้คืนข้อมูลทั้งหมด</p>
+          <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+          <button id="btn-import-json" type="button" class="btn-secondary w-full text-sm">
+            📂 นำเข้าไฟล์สำรอง
+          </button>
+        </div>
+
+        <div class="cockpit-subcard p-4 space-y-3 border-amber-500/30">
+          <h4 class="text-sm font-bold text-amber-300">⚙️ จัดการข้อมูลตัวอย่างและค่าเริ่มต้น</h4>
+          <p class="text-xs text-slate-400">ทดลองดูตัวอย่างสถิติการวิ่งของ Nevo Q05 Ultra หรือรีเซ็ตข้อมูลกลับสู่ค่าเริ่มต้น</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="btn-load-demo-ev" type="button" class="btn-secondary text-xs">
+              ⚡ โหลดข้อมูลตัวอย่าง Nevo Q05 Ultra
+            </button>
+            <button id="btn-reset-factory" type="button" class="btn-danger text-xs">
+              ↺ รีเซ็ตข้อมูลกลับค่าเริ่มต้น
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =======================================================================
+       BOTTOM 5-TAB NAVIGATION BAR (THUMB-ZONE ERGONOMICS)
+       ======================================================================= -->
+  <nav class="bottom-nav" aria-label="เมนูหลักด้านล่าง">
+    <div class="bottom-nav-inner">
+      <button type="button" class="nav-tab-btn active" data-tab="home" aria-label="หน้าหลัก">
+        <span class="text-xl leading-none">🏠</span>
+        <span>หน้าหลัก</span>
+      </button>
+
+      <button type="button" class="nav-tab-btn" data-tab="map" aria-label="แผนที่ชาร์จ">
+        <span class="text-xl leading-none">🗺️</span>
+        <span>แผนที่ชาร์จ</span>
+      </button>
+
+      <!-- Center Raised Action Button: + จดไว -->
+      <div class="flex justify-center">
+        <button id="btn-open-quicklog" type="button" class="quick-fab" aria-label="จดไว บันทึกชาร์จหรือเติมน้ำมัน">
+          <span class="text-sm font-extrabold leading-none">+ จดไว</span>
+        </button>
+      </div>
+
+      <button type="button" class="nav-tab-btn" data-tab="trips" aria-label="บันทึกทริป">
+        <span class="text-xl leading-none">🌿</span>
+        <span>บันทึกทริป</span>
+      </button>
+
+      <button type="button" class="nav-tab-btn" data-tab="garage" aria-label="ข้อมูลรถ">
+        <span class="text-xl leading-none">🚘</span>
+        <span>ข้อมูลรถ</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- =======================================================================
+       MODAL 1: + จดไว (QUICK LOG MODAL)
+       ======================================================================= -->
+  <div id="modal-quicklog" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ql-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 id="ql-title" class="text-lg font-extrabold">⚡ จดไว</h3>
+          <p id="ql-vehicle-subtitle" class="text-xs text-slate-400">กำลังบันทึกให้: Nevo Q05 Ultra</p>
+        </div>
+        <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-quicklog" aria-label="ปิดหน้าต่าง">✕</button>
+      </div>
+
+      <form id="form-quicklog" class="space-y-3.5">
+        <!-- EV Mode Toggle: Charge vs Outbound Power -->
+        <div id="ql-ev-mode-row" class="grid grid-cols-2 gap-2">
+          <button type="button" id="btn-ql-mode-charge" class="filter-chip active justify-center">⚡ ชาร์จไฟเข้า</button>
+          <button type="button" id="btn-ql-mode-v2l" class="filter-chip justify-center">🔌 จ่ายไฟออก</button>
+        </div>
+        <input type="hidden" id="ql-mode" value="CHARGE" />
+
+        <!-- Odometer + Date -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="ql-odometer" class="block text-xs font-semibold text-slate-300 mb-1">
+              เลขไมล์ปัจจุบัน (กม.) <span id="ql-prev-odo-hint" class="text-slate-400 font-normal"></span>
+            </label>
+            <input id="ql-odometer" type="number" inputmode="decimal" step="1" min="0" required class="cockpit-input tabular-nums" placeholder="เช่น 420" />
+          </div>
+          <div>
+            <label for="ql-date" class="block text-xs font-semibold text-slate-300 mb-1">วันที่และเวลา</label>
+            <input id="ql-date" type="datetime-local" required class="cockpit-input tabular-nums" />
+          </div>
+        </div>
+
+        <!-- EV Specific Fields (% Before/After -> Auto kWh Computation) -->
+        <div id="ql-ev-fields" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="ql-soc-before" class="block text-xs font-semibold text-slate-300 mb-1">% แบตก่อน</label>
+              <input id="ql-soc-before" type="number" inputmode="decimal" min="0" max="100" step="1" class="cockpit-input tabular-nums" placeholder="30" />
+            </div>
+            <div>
+              <label for="ql-soc-after" class="block text-xs font-semibold text-slate-300 mb-1">% แบตหลัง</label>
+              <input id="ql-soc-after" type="number" inputmode="decimal" min="0" max="100" step="1" class="cockpit-input tabular-nums" placeholder="80" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="ql-kwh" class="block text-xs font-semibold text-slate-300 mb-1">พลังงาน (kWh)</label>
+              <input id="ql-kwh" type="number" inputmode="decimal" min="0" step="0.01" class="cockpit-input tabular-nums" placeholder="อัตโนมัติ" />
+            </div>
+            <div>
+              <label for="ql-ev-unitprice" class="block text-xs font-semibold text-slate-300 mb-1">บาท/หน่วย</label>
+              <input id="ql-ev-unitprice" type="number" inputmode="decimal" min="0" step="0.01" class="cockpit-input tabular-nums" placeholder="7.50" />
+            </div>
+            <div>
+              <label for="ql-ev-cost" class="block text-xs font-semibold text-slate-300 mb-1">ยอดเงิน (บาท)</label>
+              <input id="ql-ev-cost" type="number" inputmode="decimal" min="0" step="0.01" class="cockpit-input tabular-nums" placeholder="0" />
+            </div>
+          </div>
+          <p id="ql-ev-calc-hint" class="text-[11px] text-sky-300">
+            คำนวณอัตโนมัติจากแบต CATL LFP 51.9 kWh (สามารถแก้ตัวเลขหน้าตู้ชาร์จจริงได้)
+          </p>
+        </div>
+
+        <!-- Diesel / Fuel Specific Fields -->
+        <div id="ql-fuel-fields" class="hidden space-y-3">
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="ql-liters" class="block text-xs font-semibold text-slate-300 mb-1">ปริมาณ (ลิตร)</label>
+              <input id="ql-liters" type="number" inputmode="decimal" min="0" step="0.01" class="cockpit-input tabular-nums" placeholder="50.00" />
+            </div>
+            <div>
+              <label for="ql-fuel-price" class="block text-xs font-semibold text-slate-300 mb-1">ราคา/ลิตร</label>
+              <input id="ql-fuel-price" type="number" inputmode="decimal" min="0" step="0.01" class="cockpit-input tabular-nums" placeholder="32.94" />
+            </div>
+            <div>
+              <label for="ql-fuel-cost" class="block text-xs font-semibold text-slate-300 mb-1">รวมเงิน (บาท)</label>
+              <input id="ql-fuel-cost" type="number" inputmode="decimal" min="0" step="0.01" class="cockpit-input tabular-nums" placeholder="1647" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Station Name with Auto GPS Prompt -->
+        <div>
+          <label for="ql-station" class="block text-xs font-semibold text-slate-300 mb-1">สถานที่ชาร์จ / ปั๊มน้ำมัน</label>
+          <div class="flex gap-2">
+            <input id="ql-station" type="text" class="cockpit-input flex-1" placeholder="เช่น ปตท. EV PluZ สวี หรือ ชาร์จที่บ้าน" />
+            <button id="btn-ql-gps" type="button" class="btn-secondary px-3.5 shrink-0 text-xs" title="ดึงพิกัด GPS และสถานีใกล้เคียง">
+              📍 GPS
+            </button>
+          </div>
+          <input type="hidden" id="ql-lat" value="" />
+          <input type="hidden" id="ql-lng" value="" />
+        </div>
+
+        <!-- Full-fill Checkboxes -->
+        <div id="ql-checkboxes-row" class="cockpit-subcard px-3.5 py-2 space-y-1">
+          <label class="check-row-label">
+            <input id="ql-isfull" type="checkbox" class="custom-check" checked />
+            <span class="text-xs sm:text-sm font-medium">เต็มถัง / เต็ม 100%</span>
+          </label>
+          <label class="check-row-label">
+            <input id="ql-ismissed" type="checkbox" class="custom-check" />
+            <span class="text-xs sm:text-sm font-medium text-amber-300">ลืมจดรอบที่แล้ว</span>
+          </label>
+        </div>
+
+        <!-- Optional Trip Link & Note -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="ql-trip" class="block text-xs font-semibold text-slate-300 mb-1">ผูกกับทริป (ไม่บังคับ)</label>
+            <select id="ql-trip" class="cockpit-input text-sm"></select>
+          </div>
+          <div>
+            <label for="ql-note" class="block text-xs font-semibold text-slate-300 mb-1">หมายเหตุ</label>
+            <input id="ql-note" type="text" class="cockpit-input text-sm" placeholder="เช่น DC 162kW 15 นาที / กาต้มน้ำแคมป์" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary w-full text-base">
+          💾 บันทึกข้อมูลลงสมุดพก
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 2: EMERGENCY DIRECTORY & PRACTICAL ACTION GUIDES
+       ======================================================================= -->
+  <div id="modal-sos" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sos-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 id="sos-title" class="text-lg font-extrabold text-red-400">🚨 คู่มือและเบอร์โทรฉุกเฉิน (Emergency Directory)</h3>
+          <p class="text-xs text-slate-400">คู่มือปลดล็อกหัวชาร์จ EV • ขั้นตอนแก้ปัญหาเฉพาะหน้า • โทรด่วนออฟไลน์</p>
+        </div>
+        <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-sos" aria-label="ปิดหน้าต่าง">✕</button>
+      </div>
+
+      <button id="btn-sos-copy-gps" type="button" class="btn-primary w-full text-sm">
+        📍 คัดลอกพิกัด GPS ปัจจุบันส่งกู้ภัย / ประกัน
+      </button>
+
+      <div id="sos-playbooks-container" class="space-y-2.5"></div>
+
+      <div class="space-y-2 pt-2">
+        <h4 class="text-sm font-extrabold">📞 โทรด่วนฉุกเฉิน (กดโทรออกทันที)</h4>
+        <div id="sos-speeddial-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 3: + เพิ่มรถคันใหม่ (ADD VEHICLE)
+       ======================================================================= -->
+  <div id="modal-add-vehicle" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addveh-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="addveh-title" class="text-lg font-extrabold">🚘 เพิ่มรถคันใหม่ในโรงรถ</h3>
+        <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-add-vehicle">✕</button>
+      </div>
+      <form id="form-add-vehicle" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="av-name" class="block text-xs font-semibold text-slate-300 mb-1">ชื่อเรียกในแอป *</label>
+            <input id="av-name" type="text" required class="cockpit-input" placeholder="เช่น น้องฟ้า EV / รถตู้ชุมชน" />
+          </div>
+          <div>
+            <label for="av-plate" class="block text-xs font-semibold text-slate-300 mb-1">ทะเบียนรถ *</label>
+            <input id="av-plate" type="text" required class="cockpit-input" placeholder="เช่น กข 1234 ชุมพร" />
+          </div>
+        </div>
+        <div>
+          <label for="av-model" class="block text-xs font-semibold text-slate-300 mb-1">ยี่ห้อ / รุ่นเต็ม</label>
+          <input id="av-model" type="text" class="cockpit-input" placeholder="เช่น BYD Dolphin / Toyota Hilux" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="av-type" class="block text-xs font-semibold text-slate-300 mb-1">ประเภทพลังงาน</label>
+            <select id="av-type" class="cockpit-input">
+              <option value="EV">ไฟฟ้าล้วน (EV)</option>
+              <option value="DIESEL">ดีเซล (Diesel)</option>
+              <option value="BENZINE">เบนซิน / ไฮบริด</option>
+            </select>
+          </div>
+          <div>
+            <label for="av-theme" class="block text-xs font-semibold text-slate-300 mb-1">ธีมสีห้องนักบิน</label>
+            <select id="av-theme" class="cockpit-input">
+              <option value="nevo">Deep Sea Navy (EV)</option>
+              <option value="triton">Obsidian & Amber (4WD)</option>
+              <option value="custom">Midnight Violet (Custom)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="av-odo" class="block text-xs font-semibold text-slate-300 mb-1">เลขไมล์เริ่มต้น</label>
+            <input id="av-odo" type="number" inputmode="decimal" min="0" value="0" class="cockpit-input tabular-nums" />
+          </div>
+          <div>
+            <label for="av-capacity" class="block text-xs font-semibold text-slate-300 mb-1">แบต(kWh)/ถัง(L)</label>
+            <input id="av-capacity" type="number" inputmode="decimal" step="0.1" value="50" class="cockpit-input tabular-nums" />
+          </div>
+          <div>
+            <label for="av-limit" class="block text-xs font-semibold text-slate-300 mb-1">โควตาประกัน/ปี</label>
+            <input id="av-limit" type="number" inputmode="decimal" min="0" value="0" class="cockpit-input tabular-nums" placeholder="0 = ไม่จำกัด" />
+          </div>
+        </div>
+        <div>
+          <label for="av-tires" class="block text-xs font-semibold text-slate-300 mb-1">ขนาดยาง</label>
+          <input id="av-tires" type="text" class="cockpit-input" placeholder="เช่น 215/55 R17" />
+        </div>
+        <button type="submit" class="btn-primary w-full">บันทึกและสลับไปใช้งานรถคันนี้</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 4: EDIT ODOMETER / WARRANTY CYCLE (DAY 1 CUSTOMIZATION)
+       ======================================================================= -->
+  <div id="modal-edit-odo" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editodo-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="editodo-title" class="text-lg font-extrabold">⚙️ ปรับเลขไมล์ & รอบรับประกัน</h3>
+        <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-edit-odo">✕</button>
+      </div>
+      <form id="form-edit-odo" class="space-y-3">
+        <div>
+          <label for="eo-odo" class="block text-xs font-semibold text-slate-300 mb-1">เลขไมล์ปัจจุบัน (กม.)</label>
+          <input id="eo-odo" type="number" inputmode="decimal" min="0" required class="cockpit-input tabular-nums" />
+        </div>
+        <div>
+          <label for="eo-delivery" class="block text-xs font-semibold text-slate-300 mb-1">วันรับรถ / เริ่มรอบประกัน 365 วัน</label>
+          <input id="eo-delivery" type="date" required class="cockpit-input tabular-nums" />
+        </div>
+        <div>
+          <label for="eo-plate" class="block text-xs font-semibold text-slate-300 mb-1">ทะเบียนรถ</label>
+          <input id="eo-plate" type="text" class="cockpit-input" placeholder="เช่น กข 8855 ชุมพร หรือ CHANGAN Q05" />
+        </div>
+        <button type="submit" class="btn-primary w-full">บันทึกการเปลี่ยนแปลง</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 5: ADD TRIP CAMPAIGN
+       ======================================================================= -->
+  <div id="modal-add-trip" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addtrip-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="addtrip-title" class="text-lg font-extrabold">🗺️ สร้างแผนทริปใหม่</h3>
+        <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-add-trip">✕</button>
+      </div>
+      <form id="form-add-trip" class="space-y-3">
+        <div>
+          <label for="at-name" class="block text-xs font-semibold text-slate-300 mb-1">ชื่อทริป / แคมเปญ *</label>
+          <input id="at-name" type="text" required class="cockpit-input" placeholder="เช่น ตรวจเยี่ยมชุมชนภาคใต้ตอนบน" />
+        </div>
+        <div>
+          <label for="at-subtitle" class="block text-xs font-semibold text-slate-300 mb-1">รายละเอียดสั้นๆ</label>
+          <input id="at-subtitle" type="text" class="cockpit-input" placeholder="เช่น เส้นทาง ชุมพร–สุราษฎร์ฯ–นครศรีฯ" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="at-target" class="block text-xs font-semibold text-slate-300 mb-1">ระยะทางเป้าหมาย (กม.)</label>
+            <input id="at-target" type="number" inputmode="decimal" min="10" value="1000" required class="cockpit-input tabular-nums" />
+          </div>
+          <div>
+            <label for="at-done" class="block text-xs font-semibold text-slate-300 mb-1">วิ่งไปแล้ว (กม.)</label>
+            <input id="at-done" type="number" inputmode="decimal" min="0" value="0" class="cockpit-input tabular-nums" />
+          </div>
+        </div>
+        <div>
+          <label for="at-vehicle" class="block text-xs font-semibold text-slate-300 mb-1">รถหลักสำหรับทริปนี้</label>
+          <select id="at-vehicle" class="cockpit-input"></select>
+        </div>
+        <button type="submit" class="btn-primary w-full">เพิ่มทริปเข้าสู่ระบบ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 6: ADD MAINTENANCE ALERT
+       ======================================================================= -->
+  <div id="modal-add-alert" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addalert-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="addalert-title" class="text-lg font-extrabold">🔔 เพิ่มการแจ้งเตือนบำรุงรักษา</h3>
+        <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-add-alert">✕</button>
+      </div>
+      <form id="form-add-alert" class="space-y-3">
+        <div>
+          <label for="al-title" class="block text-xs font-semibold text-slate-300 mb-1">รายการบำรุงรักษา *</label>
+          <input id="al-title" type="text" required class="cockpit-input" placeholder="เช่น สลับยาง / เปลี่ยนกรองแอร์ / เช็กเบรก" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="al-odo" class="block text-xs font-semibold text-slate-300 mb-1">ครบกำหนดที่เลขไมล์ (กม.)</label>
+            <input id="al-odo" type="number" inputmode="decimal" min="0" class="cockpit-input tabular-nums" placeholder="10000" />
+          </div>
+          <div>
+            <label for="al-date" class="block text-xs font-semibold text-slate-300 mb-1">หรือวันที่ครบกำหนด</label>
+            <input id="al-date" type="date" class="cockpit-input tabular-nums" />
+          </div>
+        </div>
+        <div>
+          <label for="al-note" class="block text-xs font-semibold text-slate-300 mb-1">บันทึกเพิ่มเติม</label>
+          <input id="al-note" type="text" class="cockpit-input" placeholder="เช่น แรงดันลมยาง 36 PSI" />
+        </div>
+        <button type="submit" class="btn-primary w-full">บันทึกแจ้งเตือน</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Application Modules -->
+  <script src="./js/analytics.js"></script>
+  <script src="./js/emergency.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

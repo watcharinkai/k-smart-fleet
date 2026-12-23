@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B132B"/>
+      <stop offset="100%" stop-color="#1C2541"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="220" r="138" fill="none" stroke="#3A506B" stroke-width="14" opacity="0.5"/>
+  <circle cx="256" cy="220" r="138" fill="none" stroke="url(#accent)" stroke-width="20" stroke-dasharray="680 190" stroke-linecap="round"/>
+  <path d="M262 122 L192 238 L250 238 L234 330 L320 208 L260 208 Z" fill="url(#accent)"/>
+  <text x="256" y="428" text-anchor="middle" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="56" font-weight="800" letter-spacing="4">K SMART</text>
+  <text x="256" y="468" text-anchor="middle" fill="#38BDF8" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="600" letter-spacing="4">FLEET HUB</text>
+</svg>

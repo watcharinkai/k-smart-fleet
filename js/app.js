@@ -1,0 +1,2479 @@
+/**
+ * K Smart Fleet Hub — Main Application Controller
+ * Offline-First PWA with Multi-Vehicle Architecture, Dynamic Dual-Theme Switching,
+ * Southern Highway Radar Map (Leaflet), Quick Log Modal, Trips/CO2/TCO, and Garage.
+ */
+
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'k_smart_fleet_state_v1';
+  const Analytics = window.SmartFleetAnalytics;
+  const Emergency = window.SmartFleetEmergency;
+
+  // =========================================================================
+  // 1. SOUTHERN HIGHWAY RADAR DATASET (Chumphon Center: 10.2354, 99.0864)
+  // =========================================================================
+  const RADAR_CENTER = [10.2354, 99.0864];
+  const RADAR_POINTS = [
+    {
+      id: 'st-pluz-sawi-down',
+      kind: 'charger',
+      name: 'PTT EV Station PluZ สวี (ขาล่อง)',
+      provider: 'PTT PluZ',
+      direction: 'downbound',
+      directionLabel: 'ขาล่อง ใต้',
+      powerKw: 120,
+      connectors: '2× CCS2 (120 kW)',
+      highway: 'ทล.41 กม.28 อ.สวี จ.ชุมพร',
+      lat: 10.2354,
+      lng: 99.0864,
+      note: 'จุดพักรถหลัก กาแฟ Amazon ห้องน้ำสะอาด ใกล้จุดศูนย์กลางชุมพร'
+    },
+    {
+      id: 'st-volta-sawi-up',
+      kind: 'charger',
+      name: 'PEA VOLTA สวี–ชุมพร (ขาขึ้น)',
+      provider: 'PEA VOLTA',
+      direction: 'upbound',
+      directionLabel: 'ขาขึ้น กทม.',
+      powerKw: 120,
+      connectors: '2× CCS2 (120 kW) + AC',
+      highway: 'ทล.41 ฝั่งขาขึ้น กทม. อ.สวี',
+      lat: 10.2580,
+      lng: 99.0925,
+      note: 'ค่าไฟคุ้มค่า ช่วง Off-Peak เฉลี่ยประหยัดมาก'
+    },
+    {
+      id: 'st-elexa-pathomphon-up',
+      kind: 'charger',
+      name: 'EleXA แยกปฐมพร ชุมพร (ขาขึ้น กทม.)',
+      provider: 'EleXA EGAT',
+      direction: 'upbound',
+      directionLabel: 'ขาขึ้น กทม.',
+      powerKw: 180,
+      connectors: '2× CCS2 (180 kW Ultra Fast)',
+      highway: 'ทล.4 แยกปฐมพร เมืองชุมพร',
+      lat: 10.4912,
+      lng: 99.1194,
+      note: 'หัวจ่ายแรง 180 kW เหมาะกับ Nevo Q05 Ultra ชาร์จ 30–80% ใน 15 นาที'
+    },
+    {
+      id: 'st-rever-chumphon-down',
+      kind: 'charger',
+      name: 'RÊVERSharger เมืองชุมพร (ขาล่อง)',
+      provider: 'RÊVERSharger',
+      direction: 'downbound',
+      directionLabel: 'ขาล่อง ใต้',
+      powerKw: 160,
+      connectors: '2× CCS2 (160 kW)',
+      highway: 'ทล.4 ขาล่อง ก่อนเข้าเมืองชุมพร',
+      lat: 10.4785,
+      lng: 99.1362,
+      note: 'ลานจอดกว้าง มีหลังคากันฝน'
+    },
+    {
+      id: 'st-pluz-thasae-up',
+      kind: 'charger',
+      name: 'PTT EV PluZ ท่าแซะ ชุมพร (ขาขึ้น กทม.)',
+      provider: 'PTT PluZ',
+      direction: 'upbound',
+      directionLabel: 'ขาขึ้น กทม.',
+      powerKw: 120,
+      connectors: '2× CCS2 (120 kW)',
+      highway: 'ทล.4 กม.470 อ.ท่าแซะ',
+      lat: 10.6652,
+      lng: 99.1721,
+      note: 'จุดชาร์จสำคัญก่อนขึ้นประจวบคีรีขันธ์'
+    },
+    {
+      id: 'st-pluz-langsuan-down',
+      kind: 'charger',
+      name: 'PTT EV PluZ หลังสวน (ขาล่อง ใต้)',
+      provider: 'PTT PluZ',
+      direction: 'downbound',
+      directionLabel: 'ขาล่อง ใต้',
+      powerKw: 180,
+      connectors: '2× CCS2 (180 kW)',
+      highway: 'ทล.41 อ.หลังสวน จ.ชุมพร',
+      lat: 9.9458,
+      lng: 99.0785,
+      note: 'มีร้านอาหารและเซเว่นใหญ่ เติมเต็มไวใน 15 นาที'
+    },
+    {
+      id: 'st-elexa-lamae-up',
+      kind: 'charger',
+      name: 'EleXA ละแม ชุมพร (ขาขึ้น กทม.)',
+      provider: 'EleXA EGAT',
+      direction: 'upbound',
+      directionLabel: 'ขาขึ้น กทม.',
+      powerKw: 120,
+      connectors: '2× CCS2 (120 kW)',
+      highway: 'ทล.41 อ.ละแม จ.ชุมพร',
+      lat: 9.7661,
+      lng: 99.0882,
+      note: 'หัวชาร์จเสถียร แวะพักก่อนเข้าสุราษฎร์ฯ หรือขาขึ้นหลังสวน'
+    },
+    {
+      id: 'st-ultra-prachuap-up',
+      kind: 'charger',
+      name: 'Ultra Fast Hub บางสะพาน–ทับสะแก (ขาขึ้น)',
+      provider: 'PTT / Elexa Hub',
+      direction: 'upbound',
+      directionLabel: 'ขาขึ้น กทม.',
+      powerKw: 360,
+      connectors: '4× CCS2 (360 kW Liquid-Cooled)',
+      highway: 'ทล.4 อ.บางสะพาน จ.ประจวบฯ',
+      lat: 11.2118,
+      lng: 99.4765,
+      note: 'สถานี 360 kW พิกัดยอดนิยมสายใต้ เติม Nevo Q05 เต็มกำลัง 162 kW'
+    },
+    {
+      id: 'st-ultra-surat-down',
+      kind: 'charger',
+      name: 'DC Ultra 240 kW ไชยา–สุราษฎร์ฯ (ขาล่อง)',
+      provider: 'PEA VOLTA / Hub',
+      direction: 'downbound',
+      directionLabel: 'ขาล่อง ใต้',
+      powerKw: 240,
+      connectors: '4× CCS2 (240 kW)',
+      highway: 'ทล.41 อ.ไชยา จ.สุราษฎร์ธานี',
+      lat: 9.3865,
+      lng: 99.1942,
+      note: 'จุดชาร์จความเร็วสูงก่อนเข้าตัวเมืองสุราษฎร์ธานี'
+    },
+    // Speed Camera Warnings on Southern Highway
+    {
+      id: 'cam-thasae-4',
+      kind: 'camera',
+      name: '📸 กล้องตรวจจับความเร็ว ทล.4 ท่าแซะ',
+      direction: 'upbound',
+      directionLabel: 'ขาขึ้น–ขาล่อง',
+      speedLimit: 90,
+      highway: 'ทล.4 ช่วง กม.468–475 อ.ท่าแซะ',
+      lat: 10.6920,
+      lng: 99.1850,
+      note: 'จำกัดความเร็ว 90 กม./ชม. ช่วงทางตรงก่อนแยกปฐมพร ระวังใบสั่งออนไลน์'
+    },
+    {
+      id: 'cam-sawi-41',
+      kind: 'camera',
+      name: '📸 กล้องตรวจจับความเร็ว ทล.41 สวี',
+      direction: 'downbound',
+      directionLabel: 'ขาล่อง ใต้',
+      speedLimit: 90,
+      highway: 'ทล.41 ช่วง กม.22–30 อ.สวี',
+      lat: 10.2890,
+      lng: 99.0990,
+      note: 'จุดตรวจจับความเร็วอัตโนมัติ (EV เร่งเงียบ โปรดตั้ง Cruise Control 90)'
+    },
+    {
+      id: 'cam-langsuan-41',
+      kind: 'camera',
+      name: '📸 กล้องตรวจจับความเร็ว ทล.41 หลังสวน',
+      direction: 'upbound',
+      directionLabel: 'ขาขึ้น–ขาล่อง',
+      speedLimit: 90,
+      highway: 'ทล.41 ช่วง กม.64 แยกหลังสวน',
+      lat: 9.9720,
+      lng: 99.0810,
+      note: 'เขตชุมชนและจุดกลับรถ โปรดชะลอความเร็วไม่เกิน 90 กม./ชม.'
+    }
+  ];
+
+  // =========================================================================
+  // 2. EMBEDDED DEFAULT SEED (Mirrors data/backup-template.json for 100% offline/file://)
+  // =========================================================================
+  const FALLBACK_SEED = {
+    schemaVersion: '1.1.0',
+    appTitle: 'K Smart Fleet Hub',
+    owner: 'ครูไก่',
+    activeVehicleId: 'nevo-q05-ultra',
+    settings: {
+      reimbursementRate: 4.0,
+      evHomeTariff: 4.2,
+      evDcAvgTariff: 7.5,
+      dieselRefPrice: 32.94,
+      co2FactorKgPerKm: 0.15
+    },
+    vehicles: [
+      {
+        id: 'nevo-q05-ultra',
+        name: 'Nevo Q05 Ultra',
+        nickname: 'ไพลินคู่ใจ',
+        fullModel: 'CHANGAN NEVO Q05 ULTRA',
+        color: 'Starlight Grey',
+        plate: 'CHANGAN Q05',
+        type: 'EV',
+        theme: 'nevo',
+        status: 'พร้อมออกเดินทาง',
+        statusNote: 'ไฟฟ้า 100%',
+        year: 2026,
+        odometer: 0,
+        deliveryDate: new Date().toISOString().slice(0, 10),
+        warranty: { enabled: true, annualLimitKm: 50000, cycleDays: 365, cycleStartOdo: 0 },
+        specs: {
+          batteryKwh: 51.9,
+          batteryChemistry: 'CATL LFP',
+          acChargeKw: 6.6,
+          dcChargeKw: 162,
+          dcChargeTime: '30–80% ใน 15 นาที',
+          tires: '225/55 R18',
+          tirePsiFront: 36,
+          tirePsiRear: 36,
+          drivetrain: 'FWD Electric'
+        },
+        glovebox: {
+          insuranceCompany: 'ประกันภัยชั้น 1',
+          insurancePolicy: 'รอระบุเลขกรมธรรม์',
+          insuranceExpiry: '2027-12-23',
+          taxExpiry: '2027-12-23',
+          roadsidePhone: '02-078-6666',
+          serviceCenter: 'CHANGAN สุราษฎร์ธานี / ชุมพร'
+        },
+        batteryHealth: [
+          {
+            id: 'bh-nevo-1',
+            date: new Date().toISOString().slice(0, 10),
+            odometer: 0,
+            soh: 100.0,
+            volt12v: 12.8,
+            note: 'ค่ามาตรฐานวันรับรถ'
+          }
+        ],
+        maintenanceAlerts: [
+          {
+            id: 'ma-nevo-1',
+            title: 'ตรวจเช็กระยะครั้งแรก 10,000 กม. / 6 เดือน',
+            dueOdo: 10000,
+            dueDate: '2027-06-21',
+            severity: 'info',
+            done: false,
+            note: 'ตรวจระบบเบรก น้ำมันเกียร์รีดิวเซอร์ และอัปเดตซอฟต์แวร์ BMS'
+          },
+          {
+            id: 'ma-nevo-2',
+            title: 'สลับยางและตั้งศูนย์ 225/55 R18',
+            dueOdo: 10000,
+            dueDate: '2027-06-21',
+            severity: 'info',
+            done: false,
+            note: 'แรงดันลมยางแนะนำ 36 PSI ทั้ง 4 ล้อ'
+          },
+          {
+            id: 'ma-nevo-3',
+            title: 'ตรวจสุขภาพแบตเตอรี่ 12V และกรองแอร์ PM2.5',
+            dueOdo: 20000,
+            dueDate: '2027-12-21',
+            severity: 'info',
+            done: false,
+            note: 'รักษาระดับโวลต์ 12V ให้ไม่ต่ำกว่า 12.5V'
+          }
+        ]
+      },
+      {
+        id: 'triton-jaonin',
+        name: 'เจ้านิล',
+        nickname: 'ขุนศึก 4WD',
+        fullModel: 'Mitsubishi Triton 2.5 4D 4WD',
+        color: 'Obsidian Black',
+        plate: 'กข 8855 ชุมพร',
+        type: 'DIESEL',
+        theme: 'triton',
+        status: 'พร้อมลุย 4WD',
+        statusNote: 'คู่ใจ 21 ปีแห่งสมรภูมิ (จดทะเบียน 2549)',
+        year: 2006,
+        odometer: 384620,
+        deliveryDate: '2006-05-15',
+        warranty: { enabled: false, annualLimitKm: 0, cycleDays: 365, cycleStartOdo: 384620 },
+        specs: {
+          tankLiters: 75,
+          fuelType: 'Diesel B7',
+          drivetrain: 'Easy Select 4WD (2H / 4H / 4L)',
+          tires: '245/70 R16',
+          tirePsiFront: 32,
+          tirePsiRear: 35,
+          engine: '2.5L DI-D Hyper Common Rail Turbo'
+        },
+        glovebox: {
+          insuranceCompany: 'ประกันภัยชั้น 2+ / พ.ร.บ.',
+          insurancePolicy: 'TR-8855-CPN',
+          insuranceExpiry: '2027-05-15',
+          taxExpiry: '2027-05-15',
+          roadsidePhone: '02-079-9500',
+          serviceCenter: 'อู่ประจำชุมพร / มิตซูบิชิ ชุมพร'
+        },
+        batteryHealth: [
+          {
+            id: 'bh-triton-1',
+            date: '2026-11-28',
+            odometer: 384100,
+            soh: null,
+            volt12v: 12.6,
+            note: 'เช็กไดชาร์จ 14.1V แบตน้ำกลั่นปกติ'
+          }
+        ],
+        maintenanceAlerts: [
+          {
+            id: 'ma-triton-1',
+            title: 'เปลี่ยนน้ำมันเครื่องดีเซล 10W-30 + กรองน้ำมันเครื่อง',
+            dueOdo: 385000,
+            dueDate: '2027-01-15',
+            severity: 'warning',
+            done: false,
+            note: 'ใกล้ถึงระยะ 385,000 กม. เหลืออีก 380 กม.'
+          },
+          {
+            id: 'ma-triton-2',
+            title: 'ตรวจน้ำมันเกียร์ทรานสเฟอร์ 4WD & เฟืองท้ายหน้า-หลัง',
+            dueOdo: 390000,
+            dueDate: '2027-04-01',
+            severity: 'info',
+            done: false,
+            note: 'สลับเข้า 4H วิ่งเดือนละครั้งเพื่อหล่อลื่นระบบขับเคลื่อน 4 ล้อ'
+          },
+          {
+            id: 'ma-triton-3',
+            title: 'ตรวจสายพานไทม์มิ่ง + ปั๊มน้ำ + ท่อยางหม้อน้ำ (รถ 21 ปี)',
+            dueOdo: 400000,
+            dueDate: '2027-06-30',
+            severity: 'warning',
+            done: false,
+            note: 'รอบใหญ่ทุก 100,000 กม. เฝ้าระวังความร้อนขึ้นเขา'
+          }
+        ]
+      }
+    ],
+    logs: [
+      {
+        id: 'log-triton-1',
+        vehicleId: 'triton-jaonin',
+        date: '2026-11-12T08:15:00',
+        odometer: 383420,
+        mode: 'FUEL',
+        fuelType: 'Diesel B7',
+        energy: 58.2,
+        unitPrice: 32.94,
+        cost: 1917.11,
+        isFull: true,
+        isMissed: false,
+        station: 'ปตท. ท่าแซะ ชุมพร',
+        lat: 10.6652,
+        lng: 99.1721,
+        tripId: null,
+        note: 'เติมเต็มถังรอบเริ่มต้น'
+      },
+      {
+        id: 'log-triton-2',
+        vehicleId: 'triton-jaonin',
+        date: '2026-11-26T17:40:00',
+        odometer: 384040,
+        mode: 'FUEL',
+        fuelType: 'Diesel B7',
+        energy: 56.4,
+        unitPrice: 32.94,
+        cost: 1857.82,
+        isFull: true,
+        isMissed: false,
+        station: 'PT สวี ชุมพร (ขาล่อง)',
+        lat: 10.2354,
+        lng: 99.0864,
+        tripId: null,
+        note: 'วิ่งตรวจงานชุมชน + ขึ้นเนิน 4H ช่วงฝนตก'
+      },
+      {
+        id: 'log-triton-3',
+        vehicleId: 'triton-jaonin',
+        date: '2026-12-10T09:20:00',
+        odometer: 384620,
+        mode: 'FUEL',
+        fuelType: 'Diesel B7',
+        energy: 51.8,
+        unitPrice: 32.94,
+        cost: 1706.29,
+        isFull: true,
+        isMissed: false,
+        station: 'บางจาก หลังสวน ชุมพร',
+        lat: 9.9458,
+        lng: 99.0785,
+        tripId: null,
+        note: 'วิ่งทางเรียบ ทล.41 อัตราประหยัดดีมาก'
+      }
+    ],
+    trips: [
+      {
+        id: 'trip-cbt-6region',
+        name: 'CBT 6-Region 5,000 km Tour',
+        subtitle: 'ภารกิจสำรวจท่องเที่ยวโดยชุมชน 6 ภูมิภาค',
+        vehicleId: 'nevo-q05-ultra',
+        targetKm: 5000,
+        completedKm: 0,
+        reimbursementRate: 4.0,
+        status: 'planned',
+        regions: [
+          { name: 'ภาคใต้ตอนบน (ชุมพร–ประจวบฯ)', targetKm: 850, doneKm: 0 },
+          { name: 'ภาคกลาง & ตะวันตก', targetKm: 750, doneKm: 0 },
+          { name: 'ภาคตะวันออก', targetKm: 650, doneKm: 0 },
+          { name: 'ภาคตะวันออกเฉียงเหนือ', targetKm: 1100, doneKm: 0 },
+          { name: 'ภาคเหนือ', targetKm: 1050, doneKm: 0 },
+          { name: 'ภาคใต้ตอนล่าง (สุราษฎร์ฯ–นครฯ)', targetKm: 600, doneKm: 0 }
+        ],
+        note: 'วางแผนสลับใช้ Nevo Q05 Ultra เพื่อประหยัดค่าน้ำมันและลด CO2 พร้อมคุมระยะทางให้อยู่ในสิทธิ์รับประกันแบตเตอรี่'
+      },
+      {
+        id: 'trip-chumphon-field',
+        name: 'ภารกิจพื้นที่สูง & ลุยสวนชุมพร',
+        subtitle: 'เส้นทางลูกรัง–ขึ้นเขาใช้เจ้านิล 4WD',
+        vehicleId: 'triton-jaonin',
+        targetKm: 1200,
+        completedKm: 580,
+        reimbursementRate: 4.0,
+        status: 'active',
+        regions: [
+          { name: 'พะโต๊ะ – หลังสวน', targetKm: 600, doneKm: 340 },
+          { name: 'ท่าแซะ – สวี', targetKm: 600, doneKm: 240 }
+        ],
+        note: 'ช่วยแบ่งเบาเลขไมล์ของ Nevo Q05 Ultra ในทางขรุขระ'
+      }
+    ],
+    day1Checklist: [
+      { id: 1, cat: 'ภายนอกและสีตัวถัง', text: 'ตรวจสี Starlight Grey รอบคันใต้แสงธรรมชาติ ไม่มีรอยขนแมวหรือรอยบุบ', checked: false },
+      { id: 2, cat: 'ภายนอกและสีตัวถัง', text: 'เช็กร่องประกบฝากระโปรง ประตู 4 บาน และฝาท้ายไฟฟ้าเสมอกัน', checked: false },
+      { id: 3, cat: 'ภายนอกและสีตัวถัง', text: 'ตรวจกระจกหน้า หลังคา Panoramic/Sunroof และฟิล์มกรองแสงไม่มีฟองอากาศ', checked: false },
+      { id: 4, cat: 'ภายนอกและสีตัวถัง', text: 'เช็กไฟหน้า LED ไฟเลี้ยว ไฟเบรก ไฟตัดหมอก และไฟส่องป้ายทะเบียนครบทุกดวง', checked: false },
+      { id: 5, cat: 'ภายนอกและสีตัวถัง', text: 'ตรวจกระจกมองข้างพับไฟฟ้า กล้อง 360 องศา และเซนเซอร์รอบคัน', checked: false },
+      { id: 6, cat: 'ภายนอกและสีตัวถัง', text: 'ตรวจใบปัดน้ำฝนหน้า-หลัง และฉีดน้ำล้างกระจกทำงานปกติ', checked: false },
+      { id: 7, cat: 'ห้องโดยสารและระบบหน้าจอ', text: 'เช็กเลขไมล์วันรับรถ (ควรไม่เกิน 30–50 กม.) และบันทึกในแอป K Smart Fleet', checked: false },
+      { id: 8, cat: 'ห้องโดยสารและระบบหน้าจอ', text: 'ทดสอบหน้าจอกลาง ทัชสกรีน แผนที่ ภาษาไทย และการเชื่อมต่อ Bluetooth/CarPlay', checked: false },
+      { id: 9, cat: 'ห้องโดยสารและระบบหน้าจอ', text: 'ทดสอบระบบแอร์เย็นเร็ว ช่องแอร์หลัง และโหมดกรองฝุ่น PM2.5', checked: false },
+      { id: 10, cat: 'ห้องโดยสารและระบบหน้าจอ', text: 'ทดสอบเบาะไฟฟ้าทุกทิศทาง เข็มขัดนิรภัย และกระจกไฟฟ้า One-Touch ทั้ง 4 บาน', checked: false },
+      { id: 11, cat: 'ห้องโดยสารและระบบหน้าจอ', text: 'เช็กระบบเสียง ลำโพงทุกจุด พอร์ต USB-C แท่นชาร์จไร้สาย และไฟส่องสว่างห้องโดยสาร', checked: false },
+      { id: 12, cat: 'ห้องโดยสารและระบบหน้าจอ', text: 'เช็กกลิ่นผิดปกติ คราบกาว และความเรียบร้อยของพรม/คอนโซล', checked: false },
+      { id: 13, cat: 'แบตเตอรี่ ชาร์จไฟ และ V2L', text: 'ตรวจระดับแบตเตอรี่ CATL LFP 51.9 kWh วันรับรถ (ควรชาร์จไว้ 80–100%)', checked: false },
+      { id: 14, cat: 'แบตเตอรี่ ชาร์จไฟ และ V2L', text: 'ทดสอบเปิด-ปิดฝาช่องชาร์จ CCS2 / Type 2 และไฟสถานะหัวชาร์จ', checked: false },
+      { id: 15, cat: 'แบตเตอรี่ ชาร์จไฟ และ V2L', text: 'ทดสอบเสียบสาย Portable Charger (AC) และสายปลั๊ก V2L จ่ายไฟออกได้จริง', checked: false },
+      { id: 16, cat: 'แบตเตอรี่ ชาร์จไฟ และ V2L', text: 'ให้ช่างชี้ตำแหน่งสายดึงปลดล็อกหัวชาร์จฉุกเฉิน (Manual Charge Release) ด้านท้ายรถ', checked: false },
+      { id: 17, cat: 'แบตเตอรี่ ชาร์จไฟ และ V2L', text: 'เช็กโวลต์แบตเตอรี่ 12V เสริม และตำแหน่งจุดจั๊มป์แบตใต้ฝากระโปรงหน้า', checked: false },
+      { id: 18, cat: 'แบตเตอรี่ ชาร์จไฟ และ V2L', text: 'ยืนยันแอป CHANGAN / Digital Key ผูกบัญชีเจ้าของรถเรียบร้อย', checked: false },
+      { id: 19, cat: 'ยาง ช่วงล่าง และความปลอดภัย', text: 'ตรวจขนาดยาง 225/55 R18 ทั้ง 4 เส้น ปีผลิต (DOT) ตรงกันและไม่เก่าเกิน 1 ปี', checked: false },
+      { id: 20, cat: 'ยาง ช่วงล่าง และความปลอดภัย', text: 'เช็กแรงดันลมยางผ่านหน้าจอ TPMS (ปรับให้ได้มาตรฐาน 36 PSI ไม่แข็งเกินไป)', checked: false },
+      { id: 21, cat: 'ยาง ช่วงล่าง และความปลอดภัย', text: 'ตรวจแม็กซ์ทั้ง 4 ล้อ น็อตล้อครบ ไม่มีรอยครูดขอบฟุตบาท', checked: false },
+      { id: 22, cat: 'ยาง ช่วงล่าง และความปลอดภัย', text: 'ทดสอบเปลี่ยนเกียร์ P-R-N-D เบรกมือไฟฟ้า Auto Hold และโหมดขับขี่', checked: false },
+      { id: 23, cat: 'ยาง ช่วงล่าง และความปลอดภัย', text: 'เช็กชุดปะยางฉุกเฉิน ปั๊มลมไฟฟ้า ห่วงลากจูง และป้ายสามเหลี่ยมสะท้อนแสง', checked: false },
+      { id: 24, cat: 'ยาง ช่วงล่าง และความปลอดภัย', text: 'ทดสอบสัญญาณแตร และระบบ ADAS เบื้องต้น (เตือนจุดอับสายตา / กล้องถอย)', checked: false },
+      { id: 25, cat: 'เอกสาร กุญแจ และของแถม', text: 'ตรวจเลขตัวถัง (VIN) และเลขมอเตอร์ให้ตรงกับเอกสารจองและใบรับประกัน', checked: false },
+      { id: 26, cat: 'เอกสาร กุญแจ และของแถม', text: 'รับกุญแจรีโมตครบ 2 ดอก (หรือ Key Card) และทดสอบล็อก-ปลดล็อกทั้งคู่', checked: false },
+      { id: 27, cat: 'เอกสาร กุญแจ และของแถม', text: 'รับสมุดคู่มือผู้ใช้ สมุดรับประกัน (เงื่อนไข 50,000 กม./ปี) และเอกสารการส่งมอบ', checked: false },
+      { id: 28, cat: 'เอกสาร กุญแจ และของแถม', text: 'รับกรมธรรม์ประกันภัยชั้น 1 พ.ร.บ. และคูปองติดตั้ง Wallbox Home Charger', checked: false },
+      { id: 29, cat: 'เอกสาร กุญแจ และของแถม', text: 'ตรวจเอกสารจดทะเบียนและตราประทับศูนย์ถูกต้อง พร้อมเซ็นใบรับรถ', checked: false },
+      { id: 30, cat: 'เอกสาร กุญแจ และของแถม', text: 'ถ่ายรูปรอบคัน + เลขไมล์ + VIN เก็บเป็นหลักฐานและสำรองข้อมูลลงแอป K Smart Fleet', checked: false }
+    ],
+    customContacts: []
+  };
+
+  // =========================================================================
+  // 3. STATE & RUNTIME VARIABLES
+  // =========================================================================
+  let state = null;
+  let currentTab = 'home';
+  let currentGarageSubtab = 'checklist';
+  let currentMapFilter = 'all';
+
+  // Leaflet Runtime
+  let leafletMap = null;
+  let markersLayer = null;
+  let userLocationMarker = null;
+
+  // 15-Min DC Charge Timer Runtime
+  let timerTotalSec = 15 * 60;
+  let timerRemainingSec = 15 * 60;
+  let timerIntervalId = null;
+
+  // =========================================================================
+  // 4. OFFLINE-RESILIENT LOCALSTORAGE ENGINE (with try/catch fallbacks)
+  // =========================================================================
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function saveState() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      console.warn('LocalStorage write warning:', err);
+      showToast('พื้นที่จัดเก็บเบราว์เซอร์จำกัด — แนะนำกดส่งออกไฟล์ JSON สำรองไว้', 'warning');
+    }
+  }
+
+  function sanitizeLegacyState(data) {
+    if (!data || !Array.isArray(data.vehicles)) return data;
+    data.appTitle = 'K Smart Fleet Hub';
+    data.vehicles.forEach((v) => {
+      if (v.plate && /0969|0906/i.test(v.plate)) v.plate = 'CHANGAN Q05';
+      if (v.status === 'Day 1 Ready') v.status = 'พร้อมออกเดินทาง';
+      if (v.statusNote === 'เตรียมรับรถวันแรก') v.statusNote = 'ไฟฟ้า 100%';
+    });
+    if (Array.isArray(data.day1Checklist)) {
+      data.day1Checklist.forEach((item) => {
+        if (typeof item.text === 'string') {
+          item.text = item.text.replace(/0969-K/g, 'K Smart Fleet');
+        }
+      });
+    }
+    return data;
+  }
+
+  async function loadInitialState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
+          state = sanitizeLegacyState(parsed);
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn('LocalStorage read fallback:', err);
+    }
+
+    // Attempt fetching data/backup-template.json, fallback cleanly to embedded seed
+    try {
+      const res = await fetch('./data/backup-template.json');
+      if (res.ok) {
+        const template = await res.json();
+        if (template && Array.isArray(template.vehicles)) {
+          state = sanitizeLegacyState(template);
+          saveState();
+          return;
+        }
+      }
+    } catch (_) {
+      // Expected when opened directly via file:// or completely offline first run
+    }
+
+    state = deepClone(FALLBACK_SEED);
+    saveState();
+  }
+
+  function getActiveVehicle() {
+    return state.vehicles.find((v) => v.id === state.activeVehicleId) || state.vehicles[0];
+  }
+
+  // =========================================================================
+  // 5. UI HELPERS & DYNAMIC THEME ENGINE
+  // =========================================================================
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatNum(n, digits = 0) {
+    if (n === null || n === undefined || Number.isNaN(Number(n))) return '—';
+    return Number(n).toLocaleString('th-TH', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits
+    });
+  }
+
+  function formatThaiDateTime(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('th-TH', {
+      day: '2-digit',
+      month: 'short',
+      year: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
+  function showToast(message, type = 'success') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const icon = type === 'error' ? '⚠️' : type === 'warning' ? '🔔' : type === 'info' ? 'ℹ️' : '✅';
+    const toast = document.createElement('div');
+    toast.className = 'toast-item';
+    toast.innerHTML = `<span>${icon}</span><span class="flex-1">${escapeHtml(message)}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transition = 'opacity 0.25s ease';
+      setTimeout(() => toast.remove(), 260);
+    }, 3200);
+  }
+
+  function applyVehicleTheme(vehicle) {
+    const theme = vehicle.theme || (vehicle.type === 'EV' ? 'nevo' : 'triton');
+    document.body.setAttribute('data-theme', theme);
+    const metaTheme = document.getElementById('meta-theme-color');
+    if (metaTheme) {
+      metaTheme.setAttribute(
+        'content',
+        theme === 'triton' ? '#09090B' : theme === 'custom' ? '#0F172A' : '#0B132B'
+      );
+    }
+  }
+
+  function openModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('open');
+  }
+
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('open');
+  }
+
+  function switchTab(tabName) {
+    currentTab = tabName;
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+    const target = document.getElementById(`tab-${tabName}`);
+    if (target) target.classList.add('active');
+
+    document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+
+    if (tabName === 'map') {
+      initOrRefreshMap();
+    } else if (tabName === 'trips') {
+      renderTripsTab();
+    } else if (tabName === 'garage') {
+      renderGarageTab();
+    } else {
+      renderHomeTab();
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // =========================================================================
+  // 6. TAB 1: HOME COCKPIT RENDERING
+  // =========================================================================
+  function renderVehicleSwitcher() {
+    const container = document.getElementById('vehicle-switcher-list');
+    if (!container) return;
+    container.innerHTML = state.vehicles
+      .map((v) => {
+        const isActive = v.id === state.activeVehicleId;
+        const icon = v.type === 'EV' ? '⚡' : '🛻';
+        return `
+          <button type="button" class="vehicle-pill ${isActive ? 'active' : ''}" data-switch-vehicle="${escapeHtml(v.id)}">
+            <span class="text-lg">${icon}</span>
+            <div class="text-left leading-tight">
+              <div class="text-sm font-bold">${escapeHtml(v.name)}</div>
+              <div class="text-[11px] opacity-75">${escapeHtml(v.plate)}</div>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+
+    container.querySelectorAll('[data-switch-vehicle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeVehicleId = btn.dataset.switchVehicle;
+        saveState();
+        renderAll();
+        const active = getActiveVehicle();
+        showToast(`สลับรถเป็น ${active.name} (${active.plate})`, 'info');
+      });
+    });
+  }
+
+  function renderHomeTab() {
+    const vehicle = getActiveVehicle();
+    applyVehicleTheme(vehicle);
+    renderVehicleSwitcher();
+
+    const metrics = Analytics.computeFuelioMetrics(state.logs, vehicle);
+    const pace = Analytics.computePaceGuard(vehicle);
+    const co2 = Analytics.computeCO2Offset(vehicle.type === 'EV' ? vehicle.odometer : 0);
+
+    // 1. Hero Banner
+    const heroEl = document.getElementById('home-vehicle-hero');
+    const isEv = vehicle.type === 'EV';
+    const specsLine = isEv
+      ? `${vehicle.specs.batteryChemistry || 'LFP'} ${vehicle.specs.batteryKwh} kWh • DC ${vehicle.specs.dcChargeKw} kW • ยาง ${vehicle.specs.tires}`
+      : `${vehicle.specs.fuelType || 'Diesel B7'} • ${vehicle.specs.drivetrain || '4WD'} • ยาง ${vehicle.specs.tires}`;
+
+    heroEl.innerHTML = `
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full theme-bg-primary-soft theme-text-primary border theme-border-accent">
+              ${escapeHtml(vehicle.status || (isEv ? 'พร้อมออกเดินทาง' : 'พร้อมลุย 4WD'))}
+            </span>
+            <button id="btn-inline-plate" type="button" title="แตะเพื่อแก้ไขทะเบียนรถ"
+              class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200 bg-white/5 hover:bg-white/10 px-3 min-h-[48px] sm:min-h-[34px] rounded-full border border-white/15 transition">
+              <span>${escapeHtml(vehicle.plate)}</span>
+              <span class="text-[10px] opacity-70">✎</span>
+            </button>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight pt-1">
+            ${escapeHtml(vehicle.name)}
+            <span class="text-sm font-medium text-slate-400">(${escapeHtml(vehicle.nickname || vehicle.color || '')})</span>
+          </h2>
+          <p class="text-xs text-slate-300">${escapeHtml(vehicle.fullModel)} • ${escapeHtml(vehicle.statusNote || '')}</p>
+          <p class="text-[11px] text-slate-400 pt-0.5">${escapeHtml(specsLine)}</p>
+        </div>
+
+        <div class="text-left sm:text-right shrink-0">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">เลขไมล์สะสม (ODOMETER)</div>
+          <div class="mono-nums text-3xl sm:text-4xl font-extrabold theme-text-primary leading-tight">
+            ${formatNum(vehicle.odometer)}
+            <span class="text-sm font-semibold text-slate-400">กม.</span>
+          </div>
+          <button id="btn-edit-odo" type="button" class="mt-2 btn-secondary text-xs px-3 min-h-[48px]">
+            ✏️ ปรับเลขไมล์ / ทะเบียนรถ
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-edit-odo')?.addEventListener('click', openEditOdoModal);
+    document.getElementById('btn-inline-plate')?.addEventListener('click', () => {
+      const updated = window.prompt(`แก้ไขทะเบียนรถสำหรับ ${vehicle.name}:`, vehicle.plate || '');
+      if (updated !== null && updated.trim()) {
+        vehicle.plate = updated.trim();
+        saveState();
+        renderAll();
+        showToast(`อัปเดตทะเบียนรถเป็น "${vehicle.plate}" เรียบร้อยแล้ว`);
+      }
+    });
+
+    // 2. KPI Grid
+    const kpiGrid = document.getElementById('home-kpi-grid');
+    const cpkText = metrics.costPerKm !== null ? `฿${metrics.costPerKm.toFixed(2)}` : isEv ? '~฿0.82*' : '—';
+    const effText = metrics.avgEfficiency !== null ? metrics.avgEfficiency.toFixed(2) : '—';
+    const effSub =
+      metrics.avgEfficiency !== null
+        ? `${metrics.unitLabel} (เฉลี่ย)`
+        : isEv
+        ? 'รอข้อมูลชาร์จเต็มถังรอบถัดไป'
+        : 'รอข้อมูลเติมเต็มถังรอบถัดไป';
+
+    kpiGrid.innerHTML = `
+      <div class="cockpit-card p-3.5">
+        <div class="text-[11px] text-slate-400 font-semibold">ต้นทุนต่อกิโลเมตร</div>
+        <div class="mono-nums text-2xl font-extrabold theme-text-primary mt-1">${cpkText}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${metrics.costPerKm !== null ? 'บาท/กม. (จริง)' : 'ประมาณการ EV'}</div>
+      </div>
+
+      <div class="cockpit-card p-3.5">
+        <div class="text-[11px] text-slate-400 font-semibold">อัตราสิ้นเปลืองเฉลี่ย</div>
+        <div class="mono-nums text-2xl font-extrabold theme-text-secondary mt-1">${effText}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${effSub}</div>
+      </div>
+
+      <div class="cockpit-card p-3.5">
+        <div class="text-[11px] text-slate-400 font-semibold">${isEv ? 'จ่ายไฟออกสะสม' : 'อายุประจำการ'}</div>
+        <div class="mono-nums text-2xl font-extrabold text-slate-100 mt-1">
+          ${isEv ? `${metrics.totalV2lKwh.toFixed(1)}` : `${Math.max(1, new Date().getFullYear() - (vehicle.year || 2006) + 1)} ปี`}
+        </div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${isEv ? `kWh (${metrics.v2lCount} ครั้ง)` : 'จดทะเบียน 2549 (4WD)'}</div>
+      </div>
+
+      <div class="cockpit-card p-3.5">
+        <div class="text-[11px] text-slate-400 font-semibold">${isEv ? 'ลดคาร์บอน CO₂' : 'ค่าเชื้อเพลิงที่จดไว้'}</div>
+        <div class="mono-nums text-2xl font-extrabold text-emerald-300 mt-1">
+          ${isEv ? `${formatNum(co2.kgCO2e, 1)}` : `฿${formatNum(metrics.totalCostAll, 0)}`}
+        </div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${isEv ? 'kgCO₂e (0.15/กม.)' : `${metrics.driveLogCount} บิลในระบบ`}</div>
+      </div>
+    `;
+
+    // 3. Pace Guard & 50,000 km Warranty Progress Card
+    const paceCard = document.getElementById('home-pace-guard-card');
+    if (pace.enabled) {
+      const badgeClass =
+        pace.status === 'red'
+          ? 'pace-badge-red'
+          : pace.status === 'amber'
+          ? 'pace-badge-amber'
+          : 'pace-badge-green';
+      const fillColor =
+        pace.status === 'red'
+          ? 'linear-gradient(90deg, #EF4444, #F87171)'
+          : pace.status === 'amber'
+          ? 'linear-gradient(90deg, #F59E0B, #FBBF24)'
+          : 'linear-gradient(90deg, #10B981, #38BDF8)';
+
+      const tritonExists = state.vehicles.some((v) => v.id === 'triton-jaonin');
+
+      paceCard.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold">🛡️ ระบบรักษาสิทธิ์ประกันแบตเตอรี่</h2>
+            <p class="text-[11px] text-slate-400">เป้าหมายการรักษาสิทธิ์รับประกันแบตเตอรี่ (${formatNum(pace.annualLimit)} กม./ปี)</p>
+          </div>
+          <span class="text-xs font-bold px-3 py-1 rounded-full ${badgeClass}">
+            ${pace.badgeText}
+          </span>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs font-semibold tabular-nums">
+            <span>วิ่งแล้ว ${formatNum(pace.currentOdo)} กม. (${pace.progressPct.toFixed(1)}%)</span>
+            <span class="text-slate-300">คงเหลือ ${formatNum(pace.remainingKm)} กม.</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: ${Math.max(2, pace.progressPct)}%; background: ${fillColor};"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="cockpit-subcard p-2.5">
+            <div class="text-[10px] text-slate-400">โควตาคงเหลือ/วัน</div>
+            <div class="mono-nums text-base sm:text-lg font-extrabold theme-text-primary">${pace.dailyAllowance.toFixed(1)}</div>
+            <div class="text-[10px] text-slate-400">กม./วัน</div>
+          </div>
+          <div class="cockpit-subcard p-2.5">
+            <div class="text-[10px] text-slate-400">วิ่งเฉลี่ยจริง</div>
+            <div class="mono-nums text-base sm:text-lg font-extrabold text-slate-100">${pace.actualDailyAvg.toFixed(1)}</div>
+            <div class="text-[10px] text-slate-400">กม./วัน</div>
+          </div>
+          <div class="cockpit-subcard p-2.5">
+            <div class="text-[10px] text-slate-400">เวลาเหลือในรอบปี</div>
+            <div class="mono-nums text-base sm:text-lg font-extrabold theme-text-secondary">${pace.daysRemaining}</div>
+            <div class="text-[10px] text-slate-400">วัน</div>
+          </div>
+        </div>
+
+        <div class="rounded-xl p-3 text-xs leading-relaxed border ${badgeClass} flex flex-wrap items-center justify-between gap-2">
+          <p class="flex-1 min-w-[200px]">${escapeHtml(pace.recommendation)}</p>
+          ${
+            pace.switchToTriton && tritonExists
+              ? `<button id="btn-pace-switch-triton" type="button" class="btn-primary text-xs px-3.5 shrink-0">🛻 สลับไปใช้ "เจ้านิล"</button>`
+              : ''
+          }
+        </div>
+      `;
+
+      document.getElementById('btn-pace-switch-triton')?.addEventListener('click', () => {
+        state.activeVehicleId = 'triton-jaonin';
+        saveState();
+        renderAll();
+        showToast('สลับไปใช้ "เจ้านิล" เพื่อถนอมโควตาประกันของ Nevo Q05 Ultra แล้วครับ');
+      });
+    } else {
+      // Vehicle without annual warranty limit (e.g. เจ้านิล Triton 4WD)
+      const nevo = state.vehicles.find((v) => v.warranty?.enabled);
+      const nevoPace = nevo ? Analytics.computePaceGuard(nevo) : null;
+      paceCard.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-amber-300">🛡️ โหมดขุนศึกสำรองไมล์ — ${escapeHtml(vehicle.name)}</h2>
+            <p class="text-xs text-slate-300 mt-1">
+              ไม่มีข้อจำกัดโควตาเลขไมล์รายปี เหมาะสำหรับลุยสวน ขึ้นเขา 4WD และช่วยแบ่งเบาเลขไมล์ของ Nevo Q05 Ultra
+            </p>
+            ${
+              nevoPace
+                ? `<p class="text-[11px] text-slate-400 mt-1 tabular-nums">สถานะ Nevo Q05 Ultra ปัจจุบัน: ${formatNum(nevoPace.currentOdo)} / ${formatNum(nevoPace.annualLimit)} กม. (โควตา ${nevoPace.dailyAllowance.toFixed(1)} กม./วัน)</p>`
+                : ''
+            }
+          </div>
+          ${
+            nevo
+              ? `<button id="btn-switch-back-nevo" type="button" class="btn-secondary text-xs px-3.5">⚡ ดูสถานะ Nevo Q05</button>`
+              : ''
+          }
+        </div>
+      `;
+      document.getElementById('btn-switch-back-nevo')?.addEventListener('click', () => {
+        state.activeVehicleId = nevo.id;
+        saveState();
+        renderAll();
+      });
+    }
+
+    // 4. Maintenance Alerts List
+    renderMaintenanceAlerts(vehicle);
+
+    // 5. Efficiency Chart
+    const unitBadge = document.getElementById('home-chart-unit-badge');
+    if (unitBadge) unitBadge.textContent = metrics.unitLabel;
+    Analytics.renderEfficiencyChart('home-efficiency-chart', metrics);
+
+    // 6. Recent Logs
+    renderRecentLogs(vehicle);
+  }
+
+  function renderMaintenanceAlerts(vehicle) {
+    const listEl = document.getElementById('home-alerts-list');
+    if (!listEl) return;
+    const alerts = vehicle.maintenanceAlerts || [];
+    if (alerts.length === 0) {
+      listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">ยังไม่มีรายการแจ้งเตือน กด "+ เพิ่มแจ้งเตือน" ด้านบน</p>`;
+      return;
+    }
+
+    listEl.innerHTML = alerts
+      .map((al) => {
+        const kmLeft = al.dueOdo ? al.dueOdo - vehicle.odometer : null;
+        const isUrgent = !al.done && kmLeft !== null && kmLeft <= 1000;
+        const badge = al.done
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">เสร็จแล้ว</span>`
+          : isUrgent
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/20 text-red-300">ใกล้ถึงกำหนด!</span>`
+          : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300">รอดำเนินการ</span>`;
+
+        return `
+          <div class="cockpit-subcard p-3 flex items-start justify-between gap-2 ${al.done ? 'opacity-60' : ''}">
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${badge}
+                <span class="text-xs font-bold ${al.done ? 'line-through text-slate-400' : 'text-slate-100'}">${escapeHtml(al.title)}</span>
+              </div>
+              <div class="text-[11px] text-slate-400 tabular-nums">
+                ${al.dueOdo ? `ครบที่ ${formatNum(al.dueOdo)} กม. (${kmLeft > 0 ? `เหลือ ${formatNum(kmLeft)} กม.` : 'ถึงกำหนดแล้ว'})` : ''}
+                ${al.dueDate ? ` • วันที่ ${escapeHtml(al.dueDate)}` : ''}
+              </div>
+              ${al.note ? `<div class="text-[11px] text-slate-300">${escapeHtml(al.note)}</div>` : ''}
+            </div>
+            <button type="button" class="btn-secondary text-xs px-2.5 shrink-0" data-toggle-alert="${escapeHtml(al.id)}" title="สลับสถานะเสร็จสิ้น">
+              ${al.done ? '↺' : '✓'}
+            </button>
+          </div>
+        `;
+      })
+      .join('');
+
+    listEl.querySelectorAll('[data-toggle-alert]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const alertItem = vehicle.maintenanceAlerts.find((a) => a.id === btn.dataset.toggleAlert);
+        if (alertItem) {
+          alertItem.done = !alertItem.done;
+          saveState();
+          renderMaintenanceAlerts(vehicle);
+          showToast(alertItem.done ? 'บันทึกบำรุงรักษาเสร็จสิ้นแล้ว' : 'เปิดการแจ้งเตือนอีกครั้ง');
+        }
+      });
+    });
+  }
+
+  function renderRecentLogs(vehicle) {
+    const el = document.getElementById('home-recent-logs');
+    if (!el) return;
+    const logs = state.logs
+      .filter((l) => l.vehicleId === vehicle.id)
+      .slice()
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    if (logs.length === 0) {
+      el.innerHTML = `
+        <div class="cockpit-subcard p-5 text-center space-y-2">
+          <div class="text-2xl">✨</div>
+          <div class="text-sm font-bold">${escapeHtml(vehicle.name)} พร้อมออกเดินทาง</div>
+          <p class="text-xs text-slate-400">กดปุ่ม <strong>"+ จดไว"</strong> ด้านล่างเมื่อชาร์จไฟ เติมน้ำมัน หรือจ่ายไฟออก</p>
+        </div>
+      `;
+      return;
+    }
+
+    el.innerHTML = logs
+      .slice(0, 12)
+      .map((l) => {
+        const isV2l = l.mode === 'V2L';
+        const isEv = vehicle.type === 'EV';
+        const badge = isV2l
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/30">🔌 จ่ายไฟออก</span>`
+          : l.isMissed
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">⚠️ ลืมจดรอบที่แล้ว</span>`
+          : l.isFull
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">✓ เต็มถัง / เต็ม 100%</span>`
+          : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-500/20 text-slate-300">เติมบางส่วน</span>`;
+
+        const socInfo =
+          l.socBefore !== undefined && l.socAfter !== undefined && l.socBefore !== '' && l.socAfter !== ''
+            ? ` • แบต ${l.socBefore}% → ${l.socAfter}%`
+            : '';
+
+        return `
+          <div class="cockpit-subcard p-3.5 flex items-start justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${badge}
+                <span class="text-xs font-bold text-slate-100 truncate">${escapeHtml(l.station || 'ไม่ระบุสถานี')}</span>
+              </div>
+              <div class="text-xs text-slate-300 tabular-nums">
+                ไมล์ <strong>${formatNum(l.odometer)}</strong> กม. •
+                <strong>${formatNum(l.energy, 2)}</strong> ${isEv ? 'kWh' : 'ลิตร'}${socInfo}
+                ${!isV2l ? ` • <strong>฿${formatNum(l.cost, 2)}</strong>` : ''}
+              </div>
+              <div class="text-[11px] text-slate-400">
+                ${formatThaiDateTime(l.date)}${l.note ? ` • ${escapeHtml(l.note)}` : ''}
+              </div>
+            </div>
+            <button type="button" class="btn-secondary text-xs px-2.5 text-red-300 shrink-0" data-delete-log="${escapeHtml(l.id)}" aria-label="ลบบันทึกนี้">
+              🗑️
+            </button>
+          </div>
+        `;
+      })
+      .join('');
+
+    el.querySelectorAll('[data-delete-log]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!window.confirm('ต้องการลบบันทึกรายการนี้ใช่หรือไม่?')) return;
+        state.logs = state.logs.filter((l) => l.id !== btn.dataset.deleteLog);
+        saveState();
+        renderAll();
+        showToast('ลบบันทึกเรียบร้อยแล้ว', 'info');
+      });
+    });
+  }
+
+  // =========================================================================
+  // 7. TAB 2: SOUTHERN HIGHWAY RADAR MAP & 15-MIN DC TIMER
+  // =========================================================================
+  function getFilteredRadarPoints() {
+    return RADAR_POINTS.filter((p) => {
+      if (currentMapFilter === 'all') return true;
+      if (currentMapFilter === 'upbound') return p.kind === 'charger' && p.direction === 'upbound';
+      if (currentMapFilter === 'downbound') return p.kind === 'charger' && p.direction === 'downbound';
+      if (currentMapFilter === 'dc-high') return p.kind === 'charger' && (p.powerKw || 0) >= 120;
+      if (currentMapFilter === 'camera') return p.kind === 'camera';
+      return true;
+    });
+  }
+
+  function initOrRefreshMap() {
+    const mapContainer = document.getElementById('radar-map');
+    const offlineBanner = document.getElementById('map-offline-banner');
+    if (offlineBanner) offlineBanner.classList.toggle('hidden', navigator.onLine);
+
+    if (typeof window.L !== 'undefined' && mapContainer) {
+      if (!leafletMap) {
+        leafletMap = window.L.map('radar-map', {
+          center: RADAR_CENTER,
+          zoom: 9,
+          zoomControl: true
+        });
+        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(leafletMap);
+        markersLayer = window.L.layerGroup().addTo(leafletMap);
+      }
+      setTimeout(() => {
+        leafletMap.invalidateSize();
+      }, 160);
+    }
+
+    renderRadarPoints();
+  }
+
+  function renderRadarPoints() {
+    const points = getFilteredRadarPoints();
+    const countBadge = document.getElementById('radar-count-badge');
+    if (countBadge) countBadge.textContent = `${points.length} จุด`;
+
+    // Update Leaflet Markers
+    if (leafletMap && markersLayer && typeof window.L !== 'undefined') {
+      markersLayer.clearLayers();
+      points.forEach((p) => {
+        const isCam = p.kind === 'camera';
+        const bgColor = isCam
+          ? '#EF4444'
+          : p.direction === 'upbound'
+          ? '#38BDF8'
+          : '#10B981';
+
+        const icon = window.L.divIcon({
+          className: '',
+          html: `<div class="custom-map-pin" style="width:34px;height:34px;background:${bgColor};color:#06101F;">${
+            isCam ? '📸' : '⚡'
+          }</div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17]
+        });
+
+        const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+        const popupHtml = `
+          <div style="min-width:210px;font-family:'Prompt',sans-serif;">
+            <div style="font-weight:800;font-size:13px;margin-bottom:4px;">${escapeHtml(p.name)}</div>
+            <div style="font-size:11px;color:#CBD5E1;margin-bottom:4px;">${escapeHtml(p.highway)}</div>
+            <div style="font-size:11px;color:#38BDF8;font-weight:700;margin-bottom:6px;">
+              ${isCam ? `จำกัดความเร็ว ${p.speedLimit} กม./ชม.` : `${p.powerKw} kW • ${p.directionLabel}`}
+            </div>
+            <div style="font-size:11px;color:#94A3B8;margin-bottom:8px;">${escapeHtml(p.note)}</div>
+            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+               style="display:inline-block;width:100%;text-align:center;background:#10B981;color:#06101F;font-weight:800;padding:8px 10px;border-radius:10px;text-decoration:none;font-size:12px;">
+              🧭 นำทางด้วย Google Maps
+            </a>
+          </div>
+        `;
+
+        window.L.marker([p.lat, p.lng], { icon }).bindPopup(popupHtml).addTo(markersLayer);
+      });
+    }
+
+    // Update Station List Cards
+    const listEl = document.getElementById('radar-station-list');
+    if (!listEl) return;
+
+    listEl.innerHTML = points
+      .map((p) => {
+        const isCam = p.kind === 'camera';
+        const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+        const badgeHtml = isCam
+          ? `<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40">📸 จำกัด ${p.speedLimit} กม./ชม.</span>`
+          : `<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+              p.direction === 'upbound'
+                ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
+                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+            }">⚡ ${p.powerKw} kW • ${p.directionLabel}</span>`;
+
+        return `
+          <div class="cockpit-subcard p-3.5 flex flex-col justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${badgeHtml}
+              </div>
+              <h4 class="text-sm font-bold text-slate-100">${escapeHtml(p.name)}</h4>
+              <p class="text-[11px] text-slate-400">${escapeHtml(p.highway)}</p>
+              ${p.connectors ? `<p class="text-[11px] text-sky-300 font-semibold">${escapeHtml(p.connectors)}</p>` : ''}
+              <p class="text-[11px] text-slate-300">${escapeHtml(p.note)}</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" class="btn-secondary text-xs flex-1" data-focus-pin="${p.lat},${p.lng}">
+                🎯 ซูมบนแผนที่
+              </button>
+              <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="touch-btn btn-primary text-xs flex-1 no-underline">
+                🧭 Google Maps
+              </a>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    listEl.querySelectorAll('[data-focus-pin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [lat, lng] = btn.dataset.focusPin.split(',').map(Number);
+        if (leafletMap) {
+          leafletMap.setView([lat, lng], 13, { animate: true });
+          document.getElementById('radar-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+    });
+  }
+
+  // DC Fast Charge 15-Minute Countdown Timer
+  function updateTimerDisplay() {
+    const mins = Math.floor(timerRemainingSec / 60);
+    const secs = timerRemainingSec % 60;
+    const disp = document.getElementById('dc-timer-display');
+    const prog = document.getElementById('dc-timer-progress');
+    if (disp) disp.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    if (prog) {
+      const pct = timerTotalSec > 0 ? (timerRemainingSec / timerTotalSec) * 100 : 0;
+      prog.style.width = `${pct}%`;
+    }
+  }
+
+  function playTimerChime() {
+    try {
+      if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 500]);
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      [880, 1174.66, 1318.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.18, ctx.currentTime + i * 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.18);
+        osc.stop(ctx.currentTime + i * 0.18 + 0.36);
+      });
+    } catch (_) {}
+  }
+
+  function toggleDcTimer() {
+    const startBtn = document.getElementById('btn-timer-start');
+    if (timerIntervalId) {
+      clearInterval(timerIntervalId);
+      timerIntervalId = null;
+      if (startBtn) startBtn.textContent = '▶ ดำเนินการต่อ';
+      return;
+    }
+
+    if (timerRemainingSec <= 0) timerRemainingSec = timerTotalSec;
+    if (startBtn) startBtn.textContent = '⏸ พักชั่วคราว';
+    timerIntervalId = setInterval(() => {
+      timerRemainingSec -= 1;
+      updateTimerDisplay();
+      if (timerRemainingSec <= 0) {
+        clearInterval(timerIntervalId);
+        timerIntervalId = null;
+        if (startBtn) startBtn.textContent = '▶ เริ่มนับถอยหลัง';
+        playTimerChime();
+        showToast('⚡ ครบเวลาชาร์จ DC แล้ว! ตรวจสอบระดับแบต 80% และถอดหัวชาร์จได้เลยครับ', 'success');
+      }
+    }, 1000);
+  }
+
+  function setDcTimerMinutes(mins) {
+    if (timerIntervalId) {
+      clearInterval(timerIntervalId);
+      timerIntervalId = null;
+      const startBtn = document.getElementById('btn-timer-start');
+      if (startBtn) startBtn.textContent = '▶ เริ่มนับถอยหลัง';
+    }
+    timerTotalSec = mins * 60;
+    timerRemainingSec = mins * 60;
+    updateTimerDisplay();
+  }
+
+  // =========================================================================
+  // 8. TAB 3: + จดไว (QUICK LOG MODAL WITH AUTO-KWH, GPS & V2L)
+  // =========================================================================
+  function openQuickLogModal() {
+    const vehicle = getActiveVehicle();
+    const isEv = vehicle.type === 'EV';
+
+    document.getElementById('ql-vehicle-subtitle').textContent = `กำลังบันทึกให้: ${vehicle.name} (${vehicle.plate})`;
+    document.getElementById('ql-prev-odo-hint').textContent = `(ล่าสุด ${formatNum(vehicle.odometer)} กม.)`;
+    document.getElementById('ql-odometer').value = vehicle.odometer || '';
+
+    // Set local datetime
+    const now = new Date();
+    const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    document.getElementById('ql-date').value = localIso;
+
+    // Toggle EV vs Fuel fields
+    document.getElementById('ql-ev-mode-row').classList.toggle('hidden', !isEv);
+    document.getElementById('ql-ev-fields').classList.toggle('hidden', !isEv);
+    document.getElementById('ql-fuel-fields').classList.toggle('hidden', isEv);
+
+    if (isEv) {
+      setQuickLogMode('CHARGE');
+      document.getElementById('ql-soc-before').value = '';
+      document.getElementById('ql-soc-after').value = '';
+      document.getElementById('ql-kwh').value = '';
+      document.getElementById('ql-ev-unitprice').value = state.settings?.evDcAvgTariff || 7.5;
+      document.getElementById('ql-ev-cost').value = '';
+    } else {
+      document.getElementById('ql-mode').value = 'FUEL';
+      document.getElementById('ql-liters').value = '';
+      document.getElementById('ql-fuel-price').value = state.settings?.dieselRefPrice || 32.94;
+      document.getElementById('ql-fuel-cost').value = '';
+      document.getElementById('ql-checkboxes-row').classList.remove('hidden');
+    }
+
+    document.getElementById('ql-station').value = '';
+    document.getElementById('ql-lat').value = '';
+    document.getElementById('ql-lng').value = '';
+    document.getElementById('ql-isfull').checked = true;
+    document.getElementById('ql-ismissed').checked = false;
+    document.getElementById('ql-note').value = '';
+
+    // Populate Trip Dropdown
+    const tripSel = document.getElementById('ql-trip');
+    tripSel.innerHTML =
+      `<option value="">— ไม่ผูกกับทริป —</option>` +
+      state.trips.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('');
+
+    openModal('modal-quicklog');
+  }
+
+  function setQuickLogMode(mode) {
+    document.getElementById('ql-mode').value = mode;
+    const isV2l = mode === 'V2L';
+    document.getElementById('btn-ql-mode-charge').classList.toggle('active', !isV2l);
+    document.getElementById('btn-ql-mode-v2l').classList.toggle('active', isV2l);
+    document.getElementById('ql-checkboxes-row').classList.toggle('hidden', isV2l);
+
+    const hint = document.getElementById('ql-ev-calc-hint');
+    const vehicle = getActiveVehicle();
+    const cap = Number(vehicle.specs?.batteryKwh) || 51.9;
+    if (hint) {
+      hint.textContent = isV2l
+        ? `โหมดจ่ายไฟออก: ใส่ % แบตก่อน-หลัง (เช่น 80% → 65%) ระบบจะคำนวณ kWh ที่จ่ายออกให้จากแบต ${cap} kWh โดยไม่กระทบค่าเฉลี่ยขับขี่`
+        : `คำนวณอัตโนมัติจากแบต ${vehicle.specs?.batteryChemistry || 'LFP'} ${cap} kWh (สามารถแก้ตัวเลขหน้าตู้ชาร์จจริงได้)`;
+    }
+  }
+
+  function autoComputeEvKwh() {
+    const vehicle = getActiveVehicle();
+    const cap = Number(vehicle.specs?.batteryKwh) || 51.9;
+    const mode = document.getElementById('ql-mode').value;
+    const before = parseFloat(document.getElementById('ql-soc-before').value);
+    const after = parseFloat(document.getElementById('ql-soc-after').value);
+
+    if (!Number.isNaN(before) && !Number.isNaN(after)) {
+      const deltaPct = mode === 'V2L' ? Math.max(0, before - after) : Math.max(0, after - before);
+      const computedKwh = (cap * deltaPct) / 100;
+      document.getElementById('ql-kwh').value = computedKwh.toFixed(2);
+      autoComputeEvCost();
+    }
+  }
+
+  function autoComputeEvCost() {
+    const mode = document.getElementById('ql-mode').value;
+    if (mode === 'V2L') {
+      document.getElementById('ql-ev-cost').value = '0';
+      return;
+    }
+    const kwh = parseFloat(document.getElementById('ql-kwh').value);
+    const price = parseFloat(document.getElementById('ql-ev-unitprice').value);
+    if (!Number.isNaN(kwh) && !Number.isNaN(price)) {
+      document.getElementById('ql-ev-cost').value = (kwh * price).toFixed(2);
+    }
+  }
+
+  function autoComputeFuelCost(source) {
+    const litersEl = document.getElementById('ql-liters');
+    const priceEl = document.getElementById('ql-fuel-price');
+    const costEl = document.getElementById('ql-fuel-cost');
+
+    const liters = parseFloat(litersEl.value);
+    const price = parseFloat(priceEl.value);
+    const cost = parseFloat(costEl.value);
+
+    if (source === 'cost' && !Number.isNaN(cost) && !Number.isNaN(price) && price > 0) {
+      litersEl.value = (cost / price).toFixed(2);
+    } else if (!Number.isNaN(liters) && !Number.isNaN(price)) {
+      costEl.value = (liters * price).toFixed(2);
+    }
+  }
+
+  function detectGpsForStation() {
+    if (!navigator.geolocation) {
+      showToast('อุปกรณ์นี้ไม่รองรับ GPS', 'error');
+      return;
+    }
+    showToast('กำลังค้นหาพิกัด GPS และสถานีใกล้เคียง...', 'info');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        document.getElementById('ql-lat').value = latitude.toFixed(6);
+        document.getElementById('ql-lng').value = longitude.toFixed(6);
+
+        // Find nearest station in our Southern Highway radar within ~15 km
+        let nearest = null;
+        let minDist = Infinity;
+        RADAR_POINTS.filter((p) => p.kind === 'charger').forEach((st) => {
+          const d = Math.hypot(st.lat - latitude, st.lng - longitude) * 111; // rough km
+          if (d < minDist) {
+            minDist = d;
+            nearest = st;
+          }
+        });
+
+        const stationInput = document.getElementById('ql-station');
+        if (nearest && minDist <= 15) {
+          stationInput.value = nearest.name;
+          showToast(`พบสถานีใกล้คุณ (~${minDist.toFixed(1)} กม.): ${nearest.name}`, 'success');
+        } else {
+          stationInput.value = `GPS (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`;
+          showToast('บันทึกพิกัด GPS ปัจจุบันเรียบร้อยแล้ว', 'success');
+        }
+      },
+      () => {
+        showToast('ไม่สามารถดึง GPS ได้ โปรดอนุญาตสิทธิ์ตำแหน่งหรือพิมพ์ชื่อสถานีเอง', 'warning');
+      },
+      { enableHighAccuracy: true, timeout: 9000 }
+    );
+  }
+
+  function handleQuickLogSubmit(e) {
+    e.preventDefault();
+    const vehicle = getActiveVehicle();
+    const isEv = vehicle.type === 'EV';
+    const mode = isEv ? document.getElementById('ql-mode').value : 'FUEL';
+    const odo = parseFloat(document.getElementById('ql-odometer').value);
+    const dateVal = document.getElementById('ql-date').value || new Date().toISOString();
+
+    if (Number.isNaN(odo) || odo < 0) {
+      showToast('กรุณากรอกเลขไมล์ให้ถูกต้อง', 'error');
+      return;
+    }
+
+    let energy = 0;
+    let unitPrice = 0;
+    let cost = 0;
+    let socBefore = '';
+    let socAfter = '';
+
+    if (isEv) {
+      socBefore = document.getElementById('ql-soc-before').value;
+      socAfter = document.getElementById('ql-soc-after').value;
+      energy = parseFloat(document.getElementById('ql-kwh').value) || 0;
+      unitPrice = parseFloat(document.getElementById('ql-ev-unitprice').value) || 0;
+      cost = mode === 'V2L' ? 0 : parseFloat(document.getElementById('ql-ev-cost').value) || 0;
+    } else {
+      energy = parseFloat(document.getElementById('ql-liters').value) || 0;
+      unitPrice = parseFloat(document.getElementById('ql-fuel-price').value) || 0;
+      cost = parseFloat(document.getElementById('ql-fuel-cost').value) || 0;
+    }
+
+    if (energy <= 0) {
+      showToast(isEv ? 'กรุณาระบุ % แบต หรือจำนวน kWh' : 'กรุณาระบุปริมาณน้ำมัน (ลิตร)', 'error');
+      return;
+    }
+
+    const tripId = document.getElementById('ql-trip').value || null;
+    const prevOdo = vehicle.odometer || 0;
+
+    const newLog = {
+      id: `log-${Date.now()}`,
+      vehicleId: vehicle.id,
+      date: dateVal,
+      odometer: odo,
+      mode,
+      energy,
+      unitPrice,
+      cost,
+      socBefore,
+      socAfter,
+      isFull: mode === 'V2L' ? false : document.getElementById('ql-isfull').checked,
+      isMissed: mode === 'V2L' ? false : document.getElementById('ql-ismissed').checked,
+      station: document.getElementById('ql-station').value.trim() || (mode === 'V2L' ? 'จุดจ่ายไฟ V2L' : 'ไม่ระบุสถานี'),
+      lat: document.getElementById('ql-lat').value || null,
+      lng: document.getElementById('ql-lng').value || null,
+      tripId,
+      note: document.getElementById('ql-note').value.trim()
+    };
+
+    state.logs.push(newLog);
+
+    // Update vehicle odometer if higher
+    if (odo > prevOdo) {
+      const deltaKm = odo - prevOdo;
+      vehicle.odometer = odo;
+      if (vehicle.status === 'พร้อมออกเดินทาง' && odo > 0) {
+        vehicle.status = 'กำลังใช้งาน';
+      }
+      // Also credit linked trip if any
+      if (tripId) {
+        const trip = state.trips.find((t) => t.id === tripId);
+        if (trip) {
+          trip.completedKm = (Number(trip.completedKm) || 0) + deltaKm;
+          trip.status = trip.completedKm >= trip.targetKm ? 'completed' : 'active';
+        }
+      }
+    }
+
+    saveState();
+    closeModal('modal-quicklog');
+    renderAll();
+    showToast(mode === 'V2L' ? `บันทึกจ่ายไฟ V2L ${energy.toFixed(2)} kWh สำเร็จ!` : 'บันทึกข้อมูลลงสมุดพกเรียบร้อยแล้ว!');
+  }
+
+  // =========================================================================
+  // 9. TAB 4: TRIPS, CO2 OFFSET, REIMBURSEMENT & TCO CHART
+  // =========================================================================
+  function renderTripsTab() {
+    // Compute total EV distance across EV vehicles
+    const totalEvDistance = state.vehicles
+      .filter((v) => v.type === 'EV')
+      .reduce((sum, v) => sum + (Number(v.odometer) || 0), 0);
+    const co2 = Analytics.computeCO2Offset(totalEvDistance, state.settings?.co2FactorKgPerKm || 0.15);
+
+    // Also show projected 5,000 km CBT tour offset
+    const cbtCo2 = Analytics.computeCO2Offset(5000, 0.15);
+
+    const co2Hero = document.getElementById('trips-co2-hero');
+    co2Hero.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1">
+          <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+            🌿 Carbon Offset Counter (0.15 kgCO₂e/กม.)
+          </span>
+          <h2 class="text-xl sm:text-2xl font-extrabold pt-1">ลดการปล่อยก๊าซเรือนกระจกสะสม</h2>
+          <p class="text-xs text-slate-300">
+            เทียบกับฐานรถดีเซล • ระยะทาง EV จริงรวม ${formatNum(totalEvDistance)} กม.
+            (เป้าหมายทริป CBT 5,000 กม. จะลดได้ ${formatNum(cbtCo2.kgCO2e, 0)} kgCO₂e!)
+          </p>
+        </div>
+        <div class="flex gap-3">
+          <div class="cockpit-subcard px-4 py-3 text-center">
+            <div class="text-[10px] text-slate-400">CO₂ ที่ลดได้จริง</div>
+            <div class="mono-nums text-2xl sm:text-3xl font-extrabold text-emerald-300">${formatNum(co2.kgCO2e, 1)}</div>
+            <div class="text-[10px] text-slate-400">kgCO₂e</div>
+          </div>
+          <div class="cockpit-subcard px-4 py-3 text-center">
+            <div class="text-[10px] text-slate-400">เทียบเท่าปลูกต้นไม้</div>
+            <div class="mono-nums text-2xl sm:text-3xl font-extrabold text-sky-300">${formatNum(co2.treesEquivalent, 1)}</div>
+            <div class="text-[10px] text-slate-400">ต้น/ปี</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    updateReimbursementCalculator();
+    renderTripCampaigns();
+  }
+
+  function updateReimbursementCalculator() {
+    const dist = parseFloat(document.getElementById('calc-distance')?.value) || 0;
+    const rate = parseFloat(document.getElementById('calc-rate')?.value) || 4.0;
+    const bench = Analytics.getFleetComparisonBenchmarks(state);
+
+    const calc = Analytics.computeReimbursement({
+      distanceKm: dist,
+      ratePerKm: rate,
+      evCostPerKm: bench.evCostPerKm,
+      dieselCostPerKm: bench.dieselCostPerKm
+    });
+
+    const resultEl = document.getElementById('reimbursement-result');
+    if (resultEl) {
+      resultEl.innerHTML = `
+        <div class="cockpit-subcard p-3.5">
+          <div class="text-[11px] text-slate-400">ยอดเบิกราชการรวม (${rate} ฿/กม.)</div>
+          <div class="mono-nums text-2xl font-extrabold text-sky-300 mt-1">฿${formatNum(calc.grossReimbursement, 0)}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">ระยะทาง ${formatNum(dist)} กม.</div>
+        </div>
+
+        <div class="cockpit-subcard p-3.5 border-emerald-400/35">
+          <div class="text-[11px] text-emerald-300 font-semibold">⚡ ใช้ ${escapeHtml(bench.evName)} (฿${bench.evCostPerKm.toFixed(2)}/กม.)</div>
+          <div class="mono-nums text-2xl font-extrabold text-emerald-300 mt-1">+฿${formatNum(calc.evNetSurplus, 0)}</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">ค่าไฟ ~฿${formatNum(calc.evEnergyCost, 0)} • เหลือสุทธิ</div>
+        </div>
+
+        <div class="cockpit-subcard p-3.5 border-amber-400/35">
+          <div class="text-[11px] text-amber-300 font-semibold">🛻 ใช้ ${escapeHtml(bench.dieselName)} (฿${bench.dieselCostPerKm.toFixed(2)}/กม.)</div>
+          <div class="mono-nums text-2xl font-extrabold text-amber-300 mt-1">+฿${formatNum(calc.dieselNetSurplus, 0)}</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">ค่าน้ำมัน ~฿${formatNum(calc.dieselEnergyCost, 0)} • EV ประหยัดกว่า ฿${formatNum(calc.evVsDieselSavings, 0)}</div>
+        </div>
+      `;
+    }
+
+    Analytics.renderTcoChart('tco-comparison-chart', state, dist || 5000);
+  }
+
+  function renderTripCampaigns() {
+    const container = document.getElementById('trips-campaign-list');
+    if (!container) return;
+
+    if (state.trips.length === 0) {
+      container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">ยังไม่มีทริปในระบบ กด "+ สร้างทริปใหม่"</p>`;
+      return;
+    }
+
+    container.innerHTML = state.trips
+      .map((trip) => {
+        const veh = state.vehicles.find((v) => v.id === trip.vehicleId);
+        const pct = trip.targetKm > 0 ? Math.min(100, (trip.completedKm / trip.targetKm) * 100) : 0;
+        const tripCo2 = veh?.type === 'EV' ? Analytics.computeCO2Offset(trip.completedKm) : null;
+        const regionsHtml = (trip.regions || []).length
+          ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+              ${trip.regions
+                .map((r, idx) => {
+                  const rPct = r.targetKm > 0 ? Math.min(100, (r.doneKm / r.targetKm) * 100) : 0;
+                  return `
+                    <div class="bg-black/25 rounded-xl p-2.5 border border-white/5 space-y-1.5">
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="font-semibold text-slate-200 truncate">${escapeHtml(r.name)}</span>
+                        <span class="mono-nums text-[11px] text-slate-400 shrink-0">${formatNum(r.doneKm)}/${formatNum(r.targetKm)} กม.</span>
+                      </div>
+                      <div class="progress-track" style="height:6px;">
+                        <div class="progress-fill" style="width:${rPct}%;background:var(--fab-gradient);"></div>
+                      </div>
+                      <button type="button" class="btn-secondary w-full text-[11px] min-h-[48px]" data-add-region-km="${escapeHtml(trip.id)}::${idx}">
+                        + บันทึกระยะทางช่วงนี้
+                      </button>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>`
+          : '';
+
+        return `
+          <div class="cockpit-subcard p-4 space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full theme-bg-primary-soft theme-text-primary">
+                    ${veh ? escapeHtml(veh.name) : 'ไม่ระบุรถ'}
+                  </span>
+                  <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white/10 text-slate-300 tabular-nums">
+                    เบิกได้ ~฿${formatNum(trip.targetKm * (trip.reimbursementRate || 4))}
+                  </span>
+                </div>
+                <h3 class="text-sm sm:text-base font-extrabold mt-1">${escapeHtml(trip.name)}</h3>
+                ${trip.subtitle ? `<p class="text-xs text-slate-400">${escapeHtml(trip.subtitle)}</p>` : ''}
+              </div>
+              <div class="text-right tabular-nums">
+                <div class="text-sm font-extrabold theme-text-primary">${formatNum(trip.completedKm)} / ${formatNum(trip.targetKm)} กม.</div>
+                <div class="text-[11px] text-slate-400">${pct.toFixed(1)}% สำเร็จ${tripCo2 ? ` • ลด ${tripCo2.kgCO2e.toFixed(1)} kgCO₂e` : ''}</div>
+              </div>
+            </div>
+
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${pct}%;background:var(--fab-gradient);"></div>
+            </div>
+
+            ${regionsHtml}
+
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" class="btn-secondary text-xs flex-1" data-quick-add-trip-km="${escapeHtml(trip.id)}">
+                + เพิ่มระยะทริป (กม.)
+              </button>
+              <button type="button" class="btn-secondary text-xs px-3 text-red-300" data-delete-trip="${escapeHtml(trip.id)}">
+                🗑️ ลบ
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    container.querySelectorAll('[data-add-region-km]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [tripId, rIdxStr] = btn.dataset.addRegionKm.split('::');
+        const trip = state.trips.find((t) => t.id === tripId);
+        const region = trip?.regions?.[Number(rIdxStr)];
+        if (!region) return;
+        const val = window.prompt(`เพิ่มระยะทางที่วิ่งแล้วสำหรับ "${region.name}" (กม.):`, '100');
+        const km = parseFloat(val);
+        if (!Number.isNaN(km) && km > 0) {
+          region.doneKm = (Number(region.doneKm) || 0) + km;
+          trip.completedKm = trip.regions.reduce((s, r) => s + (Number(r.doneKm) || 0), 0);
+          trip.status = trip.completedKm >= trip.targetKm ? 'completed' : 'active';
+          saveState();
+          renderTripsTab();
+          showToast(`อัปเดตระยะทริป +${km} กม. เรียบร้อยแล้ว`);
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-quick-add-trip-km]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const trip = state.trips.find((t) => t.id === btn.dataset.quickAddTripKm);
+        if (!trip) return;
+        const val = window.prompt(`เพิ่มระยะทางให้ทริป "${trip.name}" (กม.):`, '150');
+        const km = parseFloat(val);
+        if (!Number.isNaN(km) && km > 0) {
+          trip.completedKm = (Number(trip.completedKm) || 0) + km;
+          saveState();
+          renderTripsTab();
+          showToast(`เพิ่มระยะทริป +${km} กม. แล้ว`);
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-delete-trip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!window.confirm('ต้องการลบทริปนี้ใช่หรือไม่?')) return;
+        state.trips = state.trips.filter((t) => t.id !== btn.dataset.deleteTrip);
+        saveState();
+        renderTripsTab();
+        showToast('ลบทริปแล้ว', 'info');
+      });
+    });
+  }
+
+  // =========================================================================
+  // 10. TAB 5: GARAGE (DAY-1 30-PT CHECKLIST, SOH/12V, GLOVEBOX, BACKUP)
+  // =========================================================================
+  function switchGarageSubtab(sub) {
+    currentGarageSubtab = sub;
+    document.querySelectorAll('#garage-subtabs .subtab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.subtab === sub);
+    });
+    document.querySelectorAll('.garage-subpanel').forEach((p) => p.classList.add('hidden'));
+    const target = document.getElementById(`garage-panel-${sub}`);
+    if (target) target.classList.remove('hidden');
+  }
+
+  function renderGarageTab() {
+    const vehicle = getActiveVehicle();
+    const labelEl = document.getElementById('garage-active-label');
+    if (labelEl) {
+      labelEl.textContent = `กำลังดูข้อมูล: ${vehicle.name} (${vehicle.plate}) • ${vehicle.fullModel}`;
+    }
+
+    renderDay1Checklist();
+    renderBatteryTracker(vehicle);
+    renderDigitalGlovebox(vehicle);
+    switchGarageSubtab(currentGarageSubtab);
+  }
+
+  function renderDay1Checklist() {
+    const panel = document.getElementById('garage-panel-checklist');
+    if (!panel) return;
+    const list = state.day1Checklist || [];
+    const checkedCount = list.filter((i) => i.checked).length;
+    const pct = list.length > 0 ? (checkedCount / list.length) * 100 : 0;
+
+    // Group by category
+    const categories = [];
+    list.forEach((item) => {
+      if (!categories.includes(item.cat)) categories.push(item.cat);
+    });
+
+    panel.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-extrabold">✅ เช็กลิสต์ตรวจรับรถ 30 จุด (Nevo Q05 Ultra)</h3>
+          <p class="text-xs text-slate-400">ติ๊กตรวจทีละจุดในวันรับรถ บันทึกอัตโนมัติแบบออฟไลน์</p>
+        </div>
+        <span class="mono-nums text-sm font-extrabold px-3 py-1.5 rounded-xl theme-bg-primary-soft theme-text-primary">
+          ${checkedCount} / ${list.length} จุด (${pct.toFixed(0)}%)
+        </span>
+      </div>
+
+      <div class="progress-track">
+        <div class="progress-fill" style="width:${pct}%;background:var(--fab-gradient);"></div>
+      </div>
+
+      <div class="space-y-4">
+        ${categories
+          .map((cat) => {
+            const items = list.filter((i) => i.cat === cat);
+            const catDone = items.filter((i) => i.checked).length;
+            return `
+              <div class="cockpit-subcard p-3.5 space-y-1.5">
+                <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-1">
+                  <h4 class="text-xs font-extrabold theme-text-secondary">${escapeHtml(cat)}</h4>
+                  <span class="mono-nums text-[11px] text-slate-400">${catDone}/${items.length}</span>
+                </div>
+                ${items
+                  .map(
+                    (it) => `
+                  <label class="check-row-label py-1 border-b border-white/5 last:border-0">
+                    <input type="checkbox" class="custom-check" data-day1-check="${it.id}" ${it.checked ? 'checked' : ''} />
+                    <span class="text-xs leading-relaxed ${it.checked ? 'line-through text-slate-500' : 'text-slate-200'}">
+                      <strong class="mono-nums text-slate-400 mr-1">${String(it.id).padStart(2, '0')}.</strong>
+                      ${escapeHtml(it.text)}
+                    </span>
+                  </label>
+                `
+                  )
+                  .join('')}
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+
+      <div class="flex gap-2">
+        <button id="btn-check-all-day1" type="button" class="btn-secondary text-xs flex-1">✓ ติ๊กครบทั้งหมด</button>
+        <button id="btn-reset-day1" type="button" class="btn-secondary text-xs flex-1">↺ ล้างเช็กลิสต์</button>
+      </div>
+    `;
+
+    panel.querySelectorAll('[data-day1-check]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const id = Number(cb.dataset.day1Check);
+        const item = state.day1Checklist.find((i) => i.id === id);
+        if (item) {
+          item.checked = cb.checked;
+          saveState();
+          renderDay1Checklist();
+        }
+      });
+    });
+
+    document.getElementById('btn-check-all-day1')?.addEventListener('click', () => {
+      state.day1Checklist.forEach((i) => (i.checked = true));
+      saveState();
+      renderDay1Checklist();
+      showToast('ติ๊กตรวจรับรถครบทั้ง 30 จุดแล้ว! ยินดีกับรถใหม่ครับ 🎉');
+    });
+
+    document.getElementById('btn-reset-day1')?.addEventListener('click', () => {
+      if (!window.confirm('ล้างเครื่องหมายเช็กลิสต์ตรวจรับรถทั้งหมดใช่หรือไม่?')) return;
+      state.day1Checklist.forEach((i) => (i.checked = false));
+      saveState();
+      renderDay1Checklist();
+    });
+  }
+
+  function renderBatteryTracker(vehicle) {
+    const panel = document.getElementById('garage-panel-battery');
+    if (!panel) return;
+    const isEv = vehicle.type === 'EV';
+    const history = (vehicle.batteryHealth || []).slice().reverse();
+    const latest = history[0];
+
+    const v12 = latest?.volt12v ?? 12.6;
+    const v12Status =
+      v12 >= 12.5
+        ? { text: 'ปกติแข็งแรง', cls: 'pace-badge-green' }
+        : v12 >= 12.2
+        ? { text: 'ควรตรวจสอบ/ชาร์จกระตุ้น', cls: 'pace-badge-amber' }
+        : { text: 'ไฟอ่อนเสี่ยงสตาร์ทไม่ได้!', cls: 'pace-badge-red' };
+
+    panel.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-extrabold">🔋 ติดตามสุขภาพแบตเตอรี่ ${isEv ? 'HV (SOH %) & 12V' : '12V & ไดชาร์จ'}</h3>
+          <p class="text-xs text-slate-400">${escapeHtml(vehicle.name)} • ${isEv ? 'CATL LFP 51.9 kWh + แบตเสริม 12V' : 'แบตเตอรี่สตาร์ทดีเซล 12V'}</p>
+        </div>
+        <span class="text-xs font-bold px-3 py-1 rounded-full ${v12Status.cls}">
+          12V: ${v12Status.text}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        ${
+          isEv
+            ? `<div class="cockpit-subcard p-4 text-center">
+                 <div class="text-xs text-slate-400">HV Battery SOH ล่าสุด</div>
+                 <div class="mono-nums text-3xl font-extrabold text-emerald-300 mt-1">${latest?.soh != null ? `${Number(latest.soh).toFixed(1)}%` : '100.0%'}</div>
+                 <div class="text-[11px] text-slate-400 mt-0.5">LFP ชาร์จ 100% เดือนละ 1–2 ครั้งเพื่อ Calibrate</div>
+               </div>`
+            : `<div class="cockpit-subcard p-4 text-center">
+                 <div class="text-xs text-slate-400">ประเภทระบบไฟ</div>
+                 <div class="text-xl font-extrabold text-amber-300 mt-2">12V Diesel</div>
+                 <div class="text-[11px] text-slate-400 mt-1">ไดชาร์จปกติขณะติดเครื่อง 13.8–14.4V</div>
+               </div>`
+        }
+        <div class="cockpit-subcard p-4 text-center">
+          <div class="text-xs text-slate-400">แรงดันแบต 12V ล่าสุด</div>
+          <div class="mono-nums text-3xl font-extrabold theme-text-secondary mt-1">${Number(v12).toFixed(2)}V</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">เกณฑ์ดี ≥ 12.5V (ดับเครื่อง)</div>
+        </div>
+      </div>
+
+      <form id="form-battery-health" class="cockpit-subcard p-4 space-y-3">
+        <h4 class="text-sm font-bold">+ บันทึกค่าสุขภาพแบตเตอรี่ใหม่</h4>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          ${
+            isEv
+              ? `<div>
+                   <label for="bh-soh" class="block text-xs text-slate-300 mb-1">HV SOH (%)</label>
+                   <input id="bh-soh" type="number" inputmode="decimal" step="0.1" min="50" max="100" value="${latest?.soh ?? 100}" class="cockpit-input tabular-nums" />
+                 </div>`
+              : ''
+          }
+          <div>
+            <label for="bh-volt" class="block text-xs text-slate-300 mb-1">แบต 12V (โวลต์) *</label>
+            <input id="bh-volt" type="number" inputmode="decimal" step="0.01" min="8" max="16" required value="12.7" class="cockpit-input tabular-nums" />
+          </div>
+          <div class="${isEv ? 'col-span-2 sm:col-span-1' : ''}">
+            <label for="bh-note" class="block text-xs text-slate-300 mb-1">หมายเหตุ</label>
+            <input id="bh-note" type="text" class="cockpit-input" placeholder="เช่น วัดผ่าน OBD / ศูนย์" />
+          </div>
+        </div>
+        <button type="submit" class="btn-primary w-full text-sm">บันทึกผลตรวจแบตเตอรี่</button>
+      </form>
+
+      <div class="space-y-2">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">ประวัติการตรวจวัด</h4>
+        ${history
+          .map(
+            (h) => `
+          <div class="cockpit-subcard p-3 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-bold text-slate-100 tabular-nums">
+                ${h.soh != null ? `SOH ${Number(h.soh).toFixed(1)}% • ` : ''}12V: ${Number(h.volt12v).toFixed(2)}V
+              </div>
+              <div class="text-[11px] text-slate-400">${escapeHtml(h.date)} • ไมล์ ${formatNum(h.odometer)} กม.${h.note ? ` • ${escapeHtml(h.note)}` : ''}</div>
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+
+    document.getElementById('form-battery-health')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const volt = parseFloat(document.getElementById('bh-volt').value);
+      const sohEl = document.getElementById('bh-soh');
+      const soh = sohEl ? parseFloat(sohEl.value) : null;
+      const note = document.getElementById('bh-note').value.trim();
+      if (Number.isNaN(volt)) return;
+      vehicle.batteryHealth = vehicle.batteryHealth || [];
+      vehicle.batteryHealth.push({
+        id: `bh-${Date.now()}`,
+        date: new Date().toISOString().slice(0, 10),
+        odometer: vehicle.odometer,
+        soh: Number.isNaN(soh) ? null : soh,
+        volt12v: volt,
+        note
+      });
+      saveState();
+      renderBatteryTracker(vehicle);
+      showToast('บันทึกสุขภาพแบตเตอรี่เรียบร้อยแล้ว');
+    });
+  }
+
+  function renderDigitalGlovebox(vehicle) {
+    const card = document.getElementById('glovebox-details-card');
+    if (card) {
+      const gb = vehicle.glovebox || {};
+      const sp = vehicle.specs || {};
+      card.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold">📁 เก๊ะหน้ารถดิจิทัล (Digital Glovebox)</h3>
+            <p class="text-xs text-slate-400">กรมธรรม์ประกันภัย สเปกลมยาง และศูนย์บริการของ ${escapeHtml(vehicle.name)}</p>
+          </div>
+        </div>
+
+        <form id="form-glovebox" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="gb-ins-co" class="block text-xs text-slate-300 mb-1">บริษัทประกันภัย</label>
+              <input id="gb-ins-co" type="text" class="cockpit-input text-sm" value="${escapeHtml(gb.insuranceCompany || '')}" />
+            </div>
+            <div>
+              <label for="gb-ins-no" class="block text-xs text-slate-300 mb-1">เลขที่กรมธรรม์</label>
+              <input id="gb-ins-no" type="text" class="cockpit-input text-sm mono-nums" value="${escapeHtml(gb.insurancePolicy || '')}" />
+            </div>
+            <div>
+              <label for="gb-ins-exp" class="block text-xs text-slate-300 mb-1">วันหมดอายุประกันภัย</label>
+              <input id="gb-ins-exp" type="date" class="cockpit-input text-sm tabular-nums" value="${escapeHtml(gb.insuranceExpiry || '')}" />
+            </div>
+            <div>
+              <label for="gb-tax-exp" class="block text-xs text-slate-300 mb-1">วันต่อภาษี / พ.ร.บ.</label>
+              <input id="gb-tax-exp" type="date" class="cockpit-input text-sm tabular-nums" value="${escapeHtml(gb.taxExpiry || '')}" />
+            </div>
+            <div>
+              <label for="gb-tires" class="block text-xs text-slate-300 mb-1">ขนาดยาง</label>
+              <input id="gb-tires" type="text" class="cockpit-input text-sm mono-nums" value="${escapeHtml(sp.tires || '')}" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="gb-psi-f" class="block text-xs text-slate-300 mb-1">ลมยางหน้า (PSI)</label>
+                <input id="gb-psi-f" type="number" inputmode="decimal" class="cockpit-input text-sm tabular-nums" value="${escapeHtml(sp.tirePsiFront ?? 36)}" />
+              </div>
+              <div>
+                <label for="gb-psi-r" class="block text-xs text-slate-300 mb-1">ลมยางหลัง (PSI)</label>
+                <input id="gb-psi-r" type="number" inputmode="decimal" class="cockpit-input text-sm tabular-nums" value="${escapeHtml(sp.tirePsiRear ?? 36)}" />
+              </div>
+            </div>
+            <div>
+              <label for="gb-roadside" class="block text-xs text-slate-300 mb-1">เบอร์ฉุกเฉิน / ประกันภัย</label>
+              <input id="gb-roadside" type="tel" class="cockpit-input text-sm mono-nums" value="${escapeHtml(gb.roadsidePhone || '')}" />
+            </div>
+            <div>
+              <label for="gb-center" class="block text-xs text-slate-300 mb-1">ศูนย์บริการ / อู่ประจำ</label>
+              <input id="gb-center" type="text" class="cockpit-input text-sm" value="${escapeHtml(gb.serviceCenter || '')}" />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary w-full text-sm">💾 บันทึกข้อมูลเก๊ะหน้ารถ</button>
+        </form>
+      `;
+
+      document.getElementById('form-glovebox')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        vehicle.glovebox = {
+          insuranceCompany: document.getElementById('gb-ins-co').value.trim(),
+          insurancePolicy: document.getElementById('gb-ins-no').value.trim(),
+          insuranceExpiry: document.getElementById('gb-ins-exp').value,
+          taxExpiry: document.getElementById('gb-tax-exp').value,
+          roadsidePhone: document.getElementById('gb-roadside').value.trim(),
+          serviceCenter: document.getElementById('gb-center').value.trim()
+        };
+        vehicle.specs = vehicle.specs || {};
+        vehicle.specs.tires = document.getElementById('gb-tires').value.trim();
+        vehicle.specs.tirePsiFront = Number(document.getElementById('gb-psi-f').value) || 36;
+        vehicle.specs.tirePsiRear = Number(document.getElementById('gb-psi-r').value) || 36;
+        saveState();
+        renderAll();
+        showToast('อัปเดตข้อมูลเก๊ะหน้ารถดิจิทัลแล้ว');
+      });
+    }
+
+    // Emergency playbooks & speed dial inside Garage
+    const pbContainer = document.getElementById('garage-emergency-playbooks');
+    if (pbContainer) pbContainer.innerHTML = Emergency.renderPlaybooksHtml(vehicle.type);
+
+    const sdContainer = document.getElementById('garage-speed-dial');
+    if (sdContainer) sdContainer.innerHTML = Emergency.renderSpeedDialHtml(state.customContacts, vehicle);
+  }
+
+  // =========================================================================
+  // 11. EXPORT / IMPORT (JSON & CSV) & DEMO DATA TOOLS
+  // =========================================================================
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 200);
+  }
+
+  function exportJsonBackup() {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    downloadFile(
+      `K_SmartFleet_Backup_${dateStamp}.json`,
+      JSON.stringify(state, null, 2),
+      'application/json;charset=utf-8'
+    );
+    showToast('ส่งออกไฟล์สำรองฐานข้อมูล JSON เรียบร้อยแล้ว');
+  }
+
+  function exportLogsCsv() {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const headers = [
+      'Date',
+      'Vehicle',
+      'Plate',
+      'Mode',
+      'Odometer_km',
+      'Energy_kWh_or_L',
+      'UnitPrice_THB',
+      'TotalCost_THB',
+      'SOC_Before',
+      'SOC_After',
+      'IsFull',
+      'IsMissed',
+      'Station',
+      'Note'
+    ];
+
+    const rows = state.logs.map((l) => {
+      const v = state.vehicles.find((x) => x.id === l.vehicleId);
+      const vals = [
+        l.date,
+        v?.name || l.vehicleId,
+        v?.plate || '',
+        l.mode,
+        l.odometer,
+        l.energy,
+        l.unitPrice,
+        l.cost,
+        l.socBefore ?? '',
+        l.socAfter ?? '',
+        l.isFull ? 'YES' : 'NO',
+        l.isMissed ? 'YES' : 'NO',
+        l.station || '',
+        l.note || ''
+      ];
+      return vals.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',');
+    });
+
+    // UTF-8 BOM for clean Thai display in Microsoft Excel
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+    downloadFile(`K_SmartFleet_Logs_${dateStamp}.csv`, csvContent, 'text/csv;charset=utf-8');
+    showToast('ส่งออกไฟล์ CSV สำหรับ Excel เรียบร้อยแล้ว');
+  }
+
+  function handleImportJson(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!parsed || !Array.isArray(parsed.vehicles) || !Array.isArray(parsed.logs)) {
+          throw new Error('โครงสร้างไฟล์ JSON ไม่ถูกต้อง');
+        }
+        state = sanitizeLegacyState(parsed);
+        saveState();
+        renderAll();
+        showToast('นำเข้าฐานข้อมูล JSON สำเร็จครบถ้วน!');
+      } catch (err) {
+        showToast(`ไม่สามารถนำเข้าไฟล์ได้: ${err.message}`, 'error');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function loadDemoEvData() {
+    const nevo = state.vehicles.find((v) => v.id === 'nevo-q05-ultra');
+    if (!nevo) return;
+    // Set delivery date 20 days ago and add 3 realistic charging logs + 1 V2L log to demonstrate Pace Guard & Fuelio
+    const d20 = new Date(Date.now() - 20 * 86400000);
+    nevo.deliveryDate = d20.toISOString().slice(0, 10);
+    nevo.odometer = 3240;
+    nevo.status = 'กำลังใช้งาน';
+    nevo.statusNote = 'ไฟฟ้า 100% • ข้อมูลตัวอย่าง';
+
+    // Remove previous demo logs for nevo
+    state.logs = state.logs.filter((l) => l.vehicleId !== 'nevo-q05-ultra');
+    state.logs.push(
+      {
+        id: 'demo-ev-1',
+        vehicleId: 'nevo-q05-ultra',
+        date: new Date(Date.now() - 18 * 86400000).toISOString().slice(0, 16),
+        odometer: 120,
+        mode: 'CHARGE',
+        energy: 41.5,
+        unitPrice: 4.2,
+        cost: 174.3,
+        socBefore: 20,
+        socAfter: 100,
+        isFull: true,
+        isMissed: false,
+        station: 'Wallbox บ้านครูไก่ ชุมพร',
+        note: 'ชาร์จเต็ม 100% รอบแรก (Baseline)'
+      },
+      {
+        id: 'demo-ev-2',
+        vehicleId: 'nevo-q05-ultra',
+        date: new Date(Date.now() - 12 * 86400000).toISOString().slice(0, 16),
+        odometer: 1120,
+        mode: 'CHARGE',
+        energy: 142.0,
+        unitPrice: 7.5,
+        cost: 1065.0,
+        socBefore: 25,
+        socAfter: 95,
+        isFull: true,
+        isMissed: false,
+        station: 'EleXA แยกปฐมพร ชุมพร (180 kW)',
+        note: 'DC Fast Charge 15 นาที'
+      },
+      {
+        id: 'demo-ev-v2l',
+        vehicleId: 'nevo-q05-ultra',
+        date: new Date(Date.now() - 8 * 86400000).toISOString().slice(0, 16),
+        odometer: 1850,
+        mode: 'V2L',
+        energy: 5.19,
+        unitPrice: 0,
+        cost: 0,
+        socBefore: 80,
+        socAfter: 70,
+        isFull: false,
+        isMissed: false,
+        station: 'จุดแคมป์ชุมชนพะโต๊ะ',
+        note: 'จ่ายไฟ V2L กาต้มน้ำ + เครื่องเสียงอบรม'
+      },
+      {
+        id: 'demo-ev-3',
+        vehicleId: 'nevo-q05-ultra',
+        date: new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 16),
+        odometer: 3240,
+        mode: 'CHARGE',
+        energy: 298.5,
+        unitPrice: 5.8,
+        cost: 1731.3,
+        socBefore: 22,
+        socAfter: 100,
+        isFull: true,
+        isMissed: false,
+        station: 'PTT EV PluZ สวี (ขาล่อง)',
+        note: 'วิ่งทริปยาว ทล.41 อัตราประหยัดเยี่ยม'
+      }
+    );
+
+    state.activeVehicleId = 'nevo-q05-ultra';
+    saveState();
+    switchTab('home');
+    renderAll();
+    showToast('โหลดข้อมูลตัวอย่าง Nevo Q05 Ultra เรียบร้อยแล้ว');
+  }
+
+  // =========================================================================
+  // 12. MODALS: EDIT ODOMETER, ADD VEHICLE, ADD TRIP, ADD ALERT, SOS
+  // =========================================================================
+  function openEditOdoModal() {
+    const v = getActiveVehicle();
+    document.getElementById('eo-odo').value = v.odometer || 0;
+    document.getElementById('eo-delivery').value = v.deliveryDate || new Date().toISOString().slice(0, 10);
+    document.getElementById('eo-plate').value = v.plate || '';
+    openModal('modal-edit-odo');
+  }
+
+  function openSosModal() {
+    const v = getActiveVehicle();
+    document.getElementById('sos-playbooks-container').innerHTML = Emergency.renderPlaybooksHtml(v.type);
+    document.getElementById('sos-speeddial-container').innerHTML = Emergency.renderSpeedDialHtml(
+      state.customContacts,
+      v
+    );
+    openModal('modal-sos');
+  }
+
+  function openAddTripModal() {
+    const sel = document.getElementById('at-vehicle');
+    sel.innerHTML = state.vehicles
+      .map(
+        (v) =>
+          `<option value="${escapeHtml(v.id)}" ${v.id === state.activeVehicleId ? 'selected' : ''}>${escapeHtml(
+            v.name
+          )} (${escapeHtml(v.plate)})</option>`
+      )
+      .join('');
+    openModal('modal-add-trip');
+  }
+
+  function renderAll() {
+    renderHomeTab();
+    if (currentTab === 'map') initOrRefreshMap();
+    if (currentTab === 'trips') renderTripsTab();
+    if (currentTab === 'garage') renderGarageTab();
+  }
+
+  // =========================================================================
+  // 13. EVENT BINDINGS & SERVICE WORKER BOOTSTRAP
+  // =========================================================================
+  function bindEvents() {
+    // Bottom Navigation Tabs
+    document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Quick Log Openers
+    document.getElementById('btn-open-quicklog')?.addEventListener('click', openQuickLogModal);
+    document.getElementById('btn-home-quicklog')?.addEventListener('click', openQuickLogModal);
+
+    // Quick Log Mode & Live Computations
+    document.getElementById('btn-ql-mode-charge')?.addEventListener('click', () => setQuickLogMode('CHARGE'));
+    document.getElementById('btn-ql-mode-v2l')?.addEventListener('click', () => setQuickLogMode('V2L'));
+    document.getElementById('ql-soc-before')?.addEventListener('input', autoComputeEvKwh);
+    document.getElementById('ql-soc-after')?.addEventListener('input', autoComputeEvKwh);
+    document.getElementById('ql-kwh')?.addEventListener('input', autoComputeEvCost);
+    document.getElementById('ql-ev-unitprice')?.addEventListener('input', autoComputeEvCost);
+    document.getElementById('ql-liters')?.addEventListener('input', () => autoComputeFuelCost('liters'));
+    document.getElementById('ql-fuel-price')?.addEventListener('input', () => autoComputeFuelCost('price'));
+    document.getElementById('ql-fuel-cost')?.addEventListener('input', () => autoComputeFuelCost('cost'));
+    document.getElementById('btn-ql-gps')?.addEventListener('click', detectGpsForStation);
+    document.getElementById('form-quicklog')?.addEventListener('submit', handleQuickLogSubmit);
+
+    // SOS Modal & GPS Copy
+    document.getElementById('btn-open-sos')?.addEventListener('click', openSosModal);
+    document.getElementById('btn-sos-copy-gps')?.addEventListener('click', () =>
+      Emergency.copyGpsLocation((msg, type) => showToast(msg, type))
+    );
+    document.getElementById('btn-garage-copy-gps')?.addEventListener('click', () =>
+      Emergency.copyGpsLocation((msg, type) => showToast(msg, type))
+    );
+
+    // Modal Close Buttons & Backdrop Click
+    document.querySelectorAll('.modal-close-btn').forEach((btn) => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach((bd) => {
+      bd.addEventListener('click', (e) => {
+        if (e.target === bd) bd.classList.remove('open');
+      });
+    });
+
+    // Map Filters & Center GPS
+    document.querySelectorAll('#map-filter-chips .filter-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        currentMapFilter = chip.dataset.filter;
+        document.querySelectorAll('#map-filter-chips .filter-chip').forEach((c) => {
+          c.classList.toggle('active', c === chip);
+        });
+        renderRadarPoints();
+      });
+    });
+
+    document.getElementById('btn-map-center-gps')?.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        showToast('อุปกรณ์ไม่รองรับ GPS', 'error');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          if (leafletMap && typeof window.L !== 'undefined') {
+            if (userLocationMarker) leafletMap.removeLayer(userLocationMarker);
+            userLocationMarker = window.L.circleMarker([latitude, longitude], {
+              radius: 9,
+              color: '#38BDF8',
+              fillColor: '#10B981',
+              fillOpacity: 0.9,
+              weight: 3
+            })
+              .bindPopup('ตำแหน่งปัจจุบันของครูไก่')
+              .addTo(leafletMap);
+            leafletMap.setView([latitude, longitude], 12, { animate: true });
+          }
+          showToast(`ปักหมุดตำแหน่งปัจจุบันแล้ว (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`);
+        },
+        () => showToast('ไม่สามารถดึงพิกัด GPS ได้', 'warning')
+      );
+    });
+
+    // 15-Min DC Charge Timer
+    document.getElementById('btn-timer-start')?.addEventListener('click', toggleDcTimer);
+    document.getElementById('btn-timer-reset')?.addEventListener('click', () => setDcTimerMinutes(15));
+    document.querySelectorAll('.timer-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = Number(btn.dataset.mins) || 15;
+        setDcTimerMinutes(m);
+        showToast(`ตั้งเวลานับถอยหลัง DC ${m} นาทีแล้ว`, 'info');
+      });
+    });
+
+    // Trips & Reimbursement Calculator
+    document.getElementById('calc-distance')?.addEventListener('input', updateReimbursementCalculator);
+    document.getElementById('calc-rate')?.addEventListener('input', updateReimbursementCalculator);
+    document.getElementById('btn-calc-from-cbt')?.addEventListener('click', () => {
+      document.getElementById('calc-distance').value = 5000;
+      document.getElementById('calc-rate').value = 4;
+      updateReimbursementCalculator();
+      showToast('ดึงค่าระยะทางทริป CBT 6 ภูมิภาค (5,000 กม.) แล้ว', 'info');
+    });
+    document.getElementById('btn-open-add-trip')?.addEventListener('click', openAddTripModal);
+    document.getElementById('form-add-trip')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('at-name').value.trim();
+      const targetKm = parseFloat(document.getElementById('at-target').value) || 1000;
+      const completedKm = parseFloat(document.getElementById('at-done').value) || 0;
+      if (!name) return;
+      state.trips.unshift({
+        id: `trip-${Date.now()}`,
+        name,
+        subtitle: document.getElementById('at-subtitle').value.trim(),
+        vehicleId: document.getElementById('at-vehicle').value,
+        targetKm,
+        completedKm,
+        reimbursementRate: Number(state.settings?.reimbursementRate) || 4.0,
+        status: completedKm >= targetKm ? 'completed' : 'active',
+        regions: []
+      });
+      saveState();
+      closeModal('modal-add-trip');
+      renderTripsTab();
+      showToast(`สร้างทริป "${name}" เรียบร้อยแล้ว`);
+    });
+
+    // Garage Sub-tabs
+    document.querySelectorAll('#garage-subtabs .subtab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchGarageSubtab(btn.dataset.subtab));
+    });
+
+    // Add Vehicle Modals
+    document.getElementById('btn-home-add-vehicle')?.addEventListener('click', () => openModal('modal-add-vehicle'));
+    document.getElementById('btn-garage-add-vehicle')?.addEventListener('click', () => openModal('modal-add-vehicle'));
+    document.getElementById('form-add-vehicle')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('av-name').value.trim();
+      const plate = document.getElementById('av-plate').value.trim();
+      const type = document.getElementById('av-type').value;
+      const limit = parseFloat(document.getElementById('av-limit').value) || 0;
+      const odo = parseFloat(document.getElementById('av-odo').value) || 0;
+      const cap = parseFloat(document.getElementById('av-capacity').value) || 50;
+
+      const newVeh = {
+        id: `veh-${Date.now()}`,
+        name,
+        nickname: type === 'EV' ? 'EV เพิ่มเติม' : 'รถคู่ใจเพิ่มเติม',
+        fullModel: document.getElementById('av-model').value.trim() || name,
+        plate,
+        type,
+        theme: document.getElementById('av-theme').value,
+        status: odo === 0 ? 'พร้อมออกเดินทาง' : 'กำลังใช้งาน',
+        statusNote: 'เพิ่มเข้าโรงรถผ่านแอป K Smart Fleet',
+        year: new Date().getFullYear(),
+        odometer: odo,
+        deliveryDate: new Date().toISOString().slice(0, 10),
+        warranty: { enabled: limit > 0, annualLimitKm: limit, cycleDays: 365, cycleStartOdo: odo },
+        specs:
+          type === 'EV'
+            ? { batteryKwh: cap, batteryChemistry: 'EV Battery', dcChargeKw: 120, tires: document.getElementById('av-tires').value.trim() || 'มาตรฐานโรงงาน', tirePsiFront: 36, tirePsiRear: 36 }
+            : { tankLiters: cap, fuelType: type === 'DIESEL' ? 'Diesel B7' : 'Gasohol 95', tires: document.getElementById('av-tires').value.trim() || 'มาตรฐานโรงงาน', tirePsiFront: 34, tirePsiRear: 34 },
+        glovebox: { insuranceCompany: '', insurancePolicy: '', insuranceExpiry: '', taxExpiry: '', roadsidePhone: '1193', serviceCenter: '' },
+        batteryHealth: [{ id: `bh-${Date.now()}`, date: new Date().toISOString().slice(0, 10), odometer: odo, soh: type === 'EV' ? 100 : null, volt12v: 12.7, note: 'ค่าเริ่มต้น' }],
+        maintenanceAlerts: []
+      };
+
+      state.vehicles.push(newVeh);
+      state.activeVehicleId = newVeh.id;
+      saveState();
+      closeModal('modal-add-vehicle');
+      e.target.reset();
+      renderAll();
+      showToast(`เพิ่มรถ "${name}" เข้าโรงรถและสลับใช้งานแล้ว!`);
+    });
+
+    // Edit Odometer / Delivery Date
+    document.getElementById('form-edit-odo')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = getActiveVehicle();
+      v.odometer = parseFloat(document.getElementById('eo-odo').value) || 0;
+      v.deliveryDate = document.getElementById('eo-delivery').value || v.deliveryDate;
+      v.plate = document.getElementById('eo-plate').value.trim() || v.plate;
+      saveState();
+      closeModal('modal-edit-odo');
+      renderAll();
+      showToast('อัปเดตเลขไมล์และข้อมูลรอบรับประกันแล้ว');
+    });
+
+    // Add Maintenance Alert
+    document.getElementById('btn-add-alert')?.addEventListener('click', () => openModal('modal-add-alert'));
+    document.getElementById('form-add-alert')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = getActiveVehicle();
+      v.maintenanceAlerts = v.maintenanceAlerts || [];
+      v.maintenanceAlerts.unshift({
+        id: `ma-${Date.now()}`,
+        title: document.getElementById('al-title').value.trim(),
+        dueOdo: parseFloat(document.getElementById('al-odo').value) || null,
+        dueDate: document.getElementById('al-date').value || '',
+        note: document.getElementById('al-note').value.trim(),
+        done: false
+      });
+      saveState();
+      closeModal('modal-add-alert');
+      e.target.reset();
+      renderMaintenanceAlerts(v);
+      showToast('เพิ่มการแจ้งเตือนบำรุงรักษาเรียบร้อยแล้ว');
+    });
+
+    // Backup / Export / Import / Demo / Reset
+    document.getElementById('btn-export-json')?.addEventListener('click', exportJsonBackup);
+    document.getElementById('btn-export-csv')?.addEventListener('click', exportLogsCsv);
+    document.getElementById('btn-import-json')?.addEventListener('click', () => {
+      document.getElementById('input-import-json')?.click();
+    });
+    document.getElementById('input-import-json')?.addEventListener('change', (e) => {
+      handleImportJson(e.target.files?.[0]);
+      e.target.value = '';
+    });
+    document.getElementById('btn-load-demo-ev')?.addEventListener('click', loadDemoEvData);
+    document.getElementById('btn-reset-factory')?.addEventListener('click', () => {
+      if (!window.confirm('รีเซ็ตข้อมูลทั้งหมดกลับเป็นค่าเริ่มต้นใช่หรือไม่?')) return;
+      state = deepClone(FALLBACK_SEED);
+      saveState();
+      switchTab('home');
+      renderAll();
+      showToast('รีเซ็ตข้อมูลกลับค่าเริ่มต้นเรียบร้อยแล้ว');
+    });
+
+    // Online / Offline Status Indicator
+    const syncNetworkBadge = () => {
+      const txt = document.getElementById('network-pill-text');
+      const mapBanner = document.getElementById('map-offline-banner');
+      if (txt) txt.textContent = navigator.onLine ? 'พร้อมใช้งาน' : 'โหมดออฟไลน์';
+      if (mapBanner) mapBanner.classList.toggle('hidden', navigator.onLine);
+    };
+    window.addEventListener('online', syncNetworkBadge);
+    window.addEventListener('offline', syncNetworkBadge);
+    syncNetworkBadge();
+  }
+
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
+      navigator.serviceWorker.register('./service-worker.js', { scope: './' }).catch((err) => {
+        console.warn('ServiceWorker registration skipped:', err);
+      });
+    }
+  }
+
+  // =========================================================================
+  // 14. APP INIT
+  // =========================================================================
+  async function boot() {
+    await loadInitialState();
+    bindEvents();
+    updateTimerDisplay();
+    renderAll();
+    registerServiceWorker();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();

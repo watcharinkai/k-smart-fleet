@@ -1,4 +1,4 @@
-const CACHE_NAME = 'k-smart-fleet-v1.2.2';
+const CACHE_NAME = 'k-smart-fleet-v1.3.0';
 const STATIC_ASSETS = [
   './',
   './index.html',

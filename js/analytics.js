@@ -285,8 +285,8 @@ window.SmartFleetAnalytics = (() => {
       tritonMetrics && tritonMetrics.avgEfficiency ? tritonMetrics.avgEfficiency : 10.8;
 
     return {
-      evName: nevo ? nevo.name : 'Nevo Q05 Ultra',
-      dieselName: triton ? triton.name : 'เจ้านิล (Triton)',
+      evName: nevo ? nevo.name : 'เจ้าสีหมอก',
+      dieselName: triton ? triton.name : 'เจ้านิล',
       evCostPerKm,
       dieselCostPerKm,
       evEfficiency,

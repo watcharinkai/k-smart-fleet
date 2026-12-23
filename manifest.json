@@ -1,7 +1,7 @@
 {
   "name": "K Smart Fleet Hub — ไพลินคู่ใจครูไก่",
   "short_name": "K Smart Fleet",
-  "description": "ระบบสมุดพกดูแลรถอัจฉริยะ Offline-First สำหรับ Nevo Q05 Ultra และเจ้านิล (Triton 4WD)",
+  "description": "ระบบสมุดพกดูแลรถอัจฉริยะ Offline-First สำหรับ เจ้าสีหมอก (Nevo Q05 Ultra) และ เจ้านิล (Triton 4WD)",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

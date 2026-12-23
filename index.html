@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" id="meta-theme-color" content="#0B132B" />
-  <meta name="description" content="K Smart Fleet Hub — ไพลินคู่ใจครูไก่ สมุดพกดูแลรถอัจฉริยะ Offline-First สำหรับ Nevo Q05 Ultra และเจ้านิล Triton 4WD" />
+  <meta name="description" content="K Smart Fleet Hub — ไพลินคู่ใจครูไก่ สมุดพกดูแลรถอัจฉริยะ Offline-First สำหรับ เจ้าสีหมอก (Nevo Q05 Ultra) และ เจ้านิล (Triton 4WD)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="K Smart Fleet" />
@@ -75,15 +75,15 @@
          ===================================================================== -->
     <section id="tab-home" class="tab-panel active space-y-4" aria-label="หน้าหลัก">
 
-      <!-- Multi-Vehicle Switcher Bar -->
+      <!-- Multi-Vehicle Switcher Bar (Strict 2-Column Mobile Grid) -->
       <div class="cockpit-card p-3.5 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-bold uppercase tracking-wider text-slate-400">สลับรถที่กำลังใช้งาน</span>
-          <button id="btn-home-add-vehicle" type="button" class="text-xs font-bold theme-text-secondary px-3 min-h-[48px] rounded-xl hover:bg-white/5">
+          <button id="btn-home-add-vehicle" type="button" class="text-xs font-bold theme-text-secondary px-3 min-h-[48px] rounded-xl hover:bg-white/5 shrink-0 whitespace-nowrap">
             + เพิ่มรถ
           </button>
         </div>
-        <div id="vehicle-switcher-list" class="chip-row">
+        <div id="vehicle-switcher" class="grid grid-cols-2 gap-2 w-full">
           <!-- Rendered dynamically by app.js -->
         </div>
       </div>
@@ -107,15 +107,15 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <!-- Maintenance Alert Bells -->
         <div class="cockpit-card p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="text-lg">🔔</span>
-              <div>
-                <h2 class="text-sm font-bold">กระดิ่งแจ้งเตือนบำรุงรักษา</h2>
-                <p class="text-[11px] text-slate-400">ติดตามรอบเช็กระยะ & ความปลอดภัย</p>
+          <div class="flex justify-between items-center gap-2">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="text-lg shrink-0">🔔</span>
+              <div class="min-w-0">
+                <h2 class="text-sm font-bold truncate">แจ้งเตือนบำรุงรักษา</h2>
+                <p class="text-[11px] text-slate-400 truncate">ติดตามรอบเช็กระยะ & ความปลอดภัย</p>
               </div>
             </div>
-            <button id="btn-add-alert" type="button" class="btn-secondary text-xs px-3">
+            <button id="btn-add-alert" type="button" class="btn-secondary text-xs px-3 rounded-full shrink-0 whitespace-nowrap">
               + เพิ่มแจ้งเตือน
             </button>
           </div>
@@ -143,13 +143,13 @@
 
       <!-- Recent Activity Logs -->
       <div class="cockpit-card p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-bold">ประวัติการชาร์จ / เติมน้ำมันล่าสุด</h2>
-            <p class="text-[11px] text-slate-400">แยกบันทึก V2L ออกจากอัตราสิ้นเปลืองขับขี่โดยอัตโนมัติ</p>
+        <div class="flex justify-between items-center gap-2">
+          <div class="min-w-0 flex-1">
+            <h2 class="text-sm font-bold truncate">ประวัติการชาร์จ / เติมน้ำมัน</h2>
+            <p class="text-[11px] text-slate-400 truncate">แยกบันทึกจ่ายไฟออกอัตโนมัติ</p>
           </div>
-          <button id="btn-home-quicklog" type="button" class="btn-primary text-xs px-3.5">
-            + จดไวตอนนี้
+          <button id="btn-home-quicklog" type="button" class="btn-primary text-xs px-4 rounded-full shrink-0 whitespace-nowrap">
+            + จดไว
           </button>
         </div>
         <div id="home-recent-logs" class="space-y-2.5">
@@ -171,7 +171,7 @@
               <span class="text-lg">⏱️</span>
               <h2 class="text-sm font-extrabold">นาฬิกานับถอยหลังชาร์จเร็ว DC 15 นาที</h2>
             </div>
-            <p class="text-[11px] text-slate-400">Nevo Q05 Ultra รองรับ DC 162 kW (30–80% ใน 15 นาที)</p>
+            <p class="text-[11px] text-slate-400">เจ้าสีหมอก (Nevo Q05 Ultra) รองรับ DC 162 kW (30–80% ใน 15 นาที)</p>
           </div>
           <div id="dc-timer-display" class="mono-nums text-3xl sm:text-4xl font-extrabold tracking-tight theme-text-primary">
             15:00
@@ -247,7 +247,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-extrabold">💰 เครื่องคำนวณค่าเบิกราชการ & ส่วนต่างความคุ้มค่า</h2>
-            <p class="text-[11px] text-slate-400">มาตรฐาน 4 บาท/กม. เปรียบเทียบต้นทุน Nevo Q05 Ultra กับ เจ้านิล</p>
+            <p class="text-[11px] text-slate-400">มาตรฐาน 4 บาท/กม. เปรียบเทียบต้นทุน เจ้าสีหมอก กับ เจ้านิล</p>
           </div>
           <button id="btn-calc-from-cbt" type="button" class="btn-secondary text-xs px-3">
             ดึงระยะทริป CBT (5,000 กม.)
@@ -274,7 +274,7 @@
       <div class="cockpit-card p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-extrabold">📊 กราฟเปรียบเทียบ TCO: Nevo Q05 Ultra (EV) vs เจ้านิล (Diesel)</h2>
+            <h2 class="text-sm font-extrabold">📊 กราฟเปรียบเทียบ TCO: เจ้าสีหมอก (EV) vs เจ้านิล (Diesel)</h2>
             <p class="text-[11px] text-slate-400">เปรียบเทียบค่าพลังงานต่อทริป และต้นทุนรวมรายปี (25,000 กม. + บำรุงรักษา)</p>
           </div>
         </div>
@@ -309,7 +309,7 @@
       <div class="cockpit-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-extrabold">🚘 สมุดประจำรถ & คลังข้อมูลรถคู่ใจ</h2>
-          <p id="garage-active-label" class="text-xs text-slate-400">กำลังดูข้อมูล: Nevo Q05 Ultra</p>
+          <p id="garage-active-label" class="text-xs text-slate-400">กำลังดูข้อมูล: เจ้าสีหมอก</p>
         </div>
         <button id="btn-garage-add-vehicle" type="button" class="btn-primary text-sm px-4">
           + เพิ่มรถคันใหม่
@@ -384,10 +384,10 @@
 
         <div class="cockpit-subcard p-4 space-y-3 border-amber-500/30">
           <h4 class="text-sm font-bold text-amber-300">⚙️ จัดการข้อมูลตัวอย่างและค่าเริ่มต้น</h4>
-          <p class="text-xs text-slate-400">ทดลองดูตัวอย่างสถิติการวิ่งของ Nevo Q05 Ultra หรือรีเซ็ตข้อมูลกลับสู่ค่าเริ่มต้น</p>
+          <p class="text-xs text-slate-400">ทดลองดูตัวอย่างสถิติการวิ่งของ เจ้าสีหมอก หรือรีเซ็ตข้อมูลกลับสู่ค่าเริ่มต้น</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button id="btn-load-demo-ev" type="button" class="btn-secondary text-xs">
-              ⚡ โหลดข้อมูลตัวอย่าง Nevo Q05 Ultra
+              ⚡ โหลดข้อมูลตัวอย่าง เจ้าสีหมอก
             </button>
             <button id="btn-reset-factory" type="button" class="btn-danger text-xs">
               ↺ รีเซ็ตข้อมูลกลับค่าเริ่มต้น
@@ -441,7 +441,7 @@
       <div class="flex items-center justify-between gap-2">
         <div>
           <h3 id="ql-title" class="text-lg font-extrabold">⚡ จดไว</h3>
-          <p id="ql-vehicle-subtitle" class="text-xs text-slate-400">กำลังบันทึกให้: Nevo Q05 Ultra</p>
+          <p id="ql-vehicle-subtitle" class="text-xs text-slate-400">กำลังบันทึกให้: เจ้าสีหมอก</p>
         </div>
         <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-quicklog" aria-label="ปิดหน้าต่าง">✕</button>
       </div>

@@ -274,19 +274,21 @@ body[data-theme="triton"] .cockpit-input {
   box-shadow: 0 0 0 3px var(--accent-secondary-soft);
 }
 
-/* Vehicle Switcher Chips */
+/* Vehicle Switcher Grid Cards */
 .vehicle-pill {
-  min-height: 52px;
-  padding: 8px 14px;
+  width: 100%;
+  min-width: 0;
+  min-height: 58px;
+  padding: 8px 10px;
   border-radius: 16px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-secondary);
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  overflow: hidden;
   cursor: pointer;
-  white-space: nowrap;
   transition: all 0.25s ease;
 }
 
@@ -295,6 +297,19 @@ body[data-theme="triton"] .cockpit-input {
   border-color: var(--accent-primary);
   color: var(--text-primary);
   box-shadow: 0 0 0 1px var(--accent-primary), 0 6px 18px rgba(0, 0, 0, 0.24);
+}
+
+.vehicle-svg-badge {
+  width: 40px;
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 3px;
 }
 
 /* Bottom Navigation Bar (Thumb-Zone Ergonomics) */

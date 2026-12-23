@@ -56,7 +56,7 @@
       highway: 'ทล.4 แยกปฐมพร เมืองชุมพร',
       lat: 10.4912,
       lng: 99.1194,
-      note: 'หัวจ่ายแรง 180 kW เหมาะกับ Nevo Q05 Ultra ชาร์จ 30–80% ใน 15 นาที'
+      note: 'หัวจ่ายแรง 180 kW เหมาะกับ เจ้าสีหมอก ชาร์จ 30–80% ใน 15 นาที'
     },
     {
       id: 'st-rever-chumphon-down',
@@ -126,7 +126,7 @@
       highway: 'ทล.4 อ.บางสะพาน จ.ประจวบฯ',
       lat: 11.2118,
       lng: 99.4765,
-      note: 'สถานี 360 kW พิกัดยอดนิยมสายใต้ เติม Nevo Q05 เต็มกำลัง 162 kW'
+      note: 'สถานี 360 kW พิกัดยอดนิยมสายใต้ เติม เจ้าสีหมอก เต็มกำลัง 162 kW'
     },
     {
       id: 'st-ultra-surat-down',
@@ -199,7 +199,7 @@
     vehicles: [
       {
         id: 'nevo-q05-ultra',
-        name: 'Nevo Q05 Ultra',
+        name: 'เจ้าสีหมอก',
         nickname: 'ไพลินคู่ใจ',
         fullModel: 'CHANGAN NEVO Q05 ULTRA',
         color: 'Starlight Grey',
@@ -418,7 +418,7 @@
           { name: 'ภาคเหนือ', targetKm: 1050, doneKm: 0 },
           { name: 'ภาคใต้ตอนล่าง (สุราษฎร์ฯ–นครฯ)', targetKm: 600, doneKm: 0 }
         ],
-        note: 'วางแผนสลับใช้ Nevo Q05 Ultra เพื่อประหยัดค่าน้ำมันและลด CO2 พร้อมคุมระยะทางให้อยู่ในสิทธิ์รับประกันแบตเตอรี่'
+        note: 'วางแผนสลับใช้ เจ้าสีหมอก เพื่อประหยัดค่าน้ำมันและลด CO2 พร้อมคุมระยะทางให้อยู่ในสิทธิ์รับประกันแบตเตอรี่'
       },
       {
         id: 'trip-chumphon-field',
@@ -433,7 +433,7 @@
           { name: 'พะโต๊ะ – หลังสวน', targetKm: 600, doneKm: 340 },
           { name: 'ท่าแซะ – สวี', targetKm: 600, doneKm: 240 }
         ],
-        note: 'ช่วยแบ่งเบาเลขไมล์ของ Nevo Q05 Ultra ในทางขรุขระ'
+        note: 'ช่วยแบ่งเบาเลขไมล์ของ เจ้าสีหมอก ในทางขรุขระ'
       }
     ],
     day1Checklist: [
@@ -509,6 +509,7 @@
     if (!data || !Array.isArray(data.vehicles)) return data;
     data.appTitle = 'K Smart Fleet Hub';
     data.vehicles.forEach((v) => {
+      if (v.id === 'nevo-q05-ultra' && v.name === 'Nevo Q05 Ultra') v.name = 'เจ้าสีหมอก';
       if (v.plate && /0969|0906/i.test(v.plate)) v.plate = 'CHANGAN Q05';
       if (v.status === 'Day 1 Ready') v.status = 'พร้อมออกเดินทาง';
       if (v.statusNote === 'เตรียมรับรถวันแรก') v.statusNote = 'ไฟฟ้า 100%';
@@ -653,21 +654,80 @@
   }
 
   // =========================================================================
-  // 6. TAB 1: HOME COCKPIT RENDERING
+  // 6. TAB 1: HOME COCKPIT RENDERING & TRUE VEHICLE SVG ICONS
   // =========================================================================
+  function getVehicleSvgIcon(vehicle, size = 'sm') {
+    const isEv = vehicle.type === 'EV';
+    const w = size === 'lg' ? 54 : 36;
+    const h = size === 'lg' ? 32 : 22;
+
+    if (isEv) {
+      // เจ้าสีหมอก — Sleek EV SUV in metallic Starlight Grey (#94A3B8 / #CBD5E1) + Electric Sky Blue (#38BDF8) accents
+      return `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 36" width="${w}" height="${h}" aria-hidden="true">
+          <defs>
+            <linearGradient id="evBodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#E2E8F0"/>
+              <stop offset="50%" stop-color="#CBD5E1"/>
+              <stop offset="100%" stop-color="#94A3B8"/>
+            </linearGradient>
+          </defs>
+          <!-- Sleek EV SUV silhouette -->
+          <path d="M8 24 L10 17 L19 10 C22 8 27 7 35 7 L44 8 C48 9 51 12 54 15 L58 18 C60 19 60 22 59 24 L56 26 L8 26 Z"
+                fill="url(#evBodyGrad)" stroke="#38BDF8" stroke-width="1.6" stroke-linejoin="round"/>
+          <!-- Panoramic cabin glass -->
+          <path d="M18 15 L23 10.5 L39 10.5 L47 15 Z" fill="#0F172A" stroke="#38BDF8" stroke-width="0.9" opacity="0.92"/>
+          <!-- Electric Sky Blue LED DRL & charge accent -->
+          <path d="M51 18.5 L58.5 19.2" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M9.5 18.5 L14 18.5" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"/>
+          <!-- Aero alloy wheels -->
+          <circle cx="19" cy="26" r="5.5" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.6"/>
+          <circle cx="19" cy="26" r="2" fill="#38BDF8"/>
+          <circle cx="47" cy="26" r="5.5" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.6"/>
+          <circle cx="47" cy="26" r="2" fill="#38BDF8"/>
+        </svg>
+      `;
+    }
+
+    // เจ้านิล — Rugged 4WD Pickup Truck in glossy Obsidian Black (#0F172A / #1E293B) + Amber Gold (#F59E0B) accents
+    return `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 36" width="${w}" height="${h}" aria-hidden="true">
+        <defs>
+          <linearGradient id="tritonBodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#1E293B"/>
+            <stop offset="100%" stop-color="#0F172A"/>
+          </linearGradient>
+        </defs>
+        <!-- Rugged 4-Door Pickup Truck silhouette -->
+        <path d="M5 16 L24 16 L26 9 C27 7.5 29 7 32 7 L43 7 C46 7 48 9 50 13 L58 15 C60 15.8 60.5 18 60.5 21 L59 25 L5 25 Z"
+              fill="url(#tritonBodyGrad)" stroke="#F59E0B" stroke-width="1.8" stroke-linejoin="round"/>
+        <!-- Double-cab tinted windows -->
+        <path d="M27.5 14 L29 9.5 L42.5 9.5 L46.5 14 Z" fill="#09090B" stroke="#F59E0B" stroke-width="0.9"/>
+        <line x1="36" y1="9.5" x2="36" y2="14" stroke="#F59E0B" stroke-width="0.9"/>
+        <!-- Bed roll-bar / side trim & amber headlamp -->
+        <line x1="6" y1="19.5" x2="54" y2="19.5" stroke="#F59E0B" stroke-width="1" opacity="0.65"/>
+        <rect x="55" y="16.5" width="4.5" height="2.6" rx="1" fill="#F59E0B"/>
+        <!-- Heavy-duty 4WD tires -->
+        <circle cx="17" cy="26" r="6" fill="#09090B" stroke="#F59E0B" stroke-width="1.8"/>
+        <circle cx="17" cy="26" r="2.2" fill="#F59E0B"/>
+        <circle cx="48" cy="26" r="6" fill="#09090B" stroke="#F59E0B" stroke-width="1.8"/>
+        <circle cx="48" cy="26" r="2.2" fill="#F59E0B"/>
+      </svg>
+    `;
+  }
+
   function renderVehicleSwitcher() {
-    const container = document.getElementById('vehicle-switcher-list');
+    const container = document.getElementById('vehicle-switcher');
     if (!container) return;
     container.innerHTML = state.vehicles
       .map((v) => {
         const isActive = v.id === state.activeVehicleId;
-        const icon = v.type === 'EV' ? '⚡' : '🛻';
         return `
-          <button type="button" class="vehicle-pill ${isActive ? 'active' : ''}" data-switch-vehicle="${escapeHtml(v.id)}">
-            <span class="text-lg">${icon}</span>
-            <div class="text-left leading-tight">
-              <div class="text-sm font-bold">${escapeHtml(v.name)}</div>
-              <div class="text-[11px] opacity-75">${escapeHtml(v.plate)}</div>
+          <button type="button" class="vehicle-pill w-full ${isActive ? 'active' : ''}" data-switch-vehicle="${escapeHtml(v.id)}">
+            <span class="vehicle-svg-badge">${getVehicleSvgIcon(v, 'sm')}</span>
+            <div class="min-w-0 flex-1 text-left leading-tight">
+              <div class="text-sm font-extrabold truncate">${escapeHtml(v.name)}</div>
+              <div class="text-[11px] opacity-80 truncate">${escapeHtml(v.plate)}</div>
             </div>
           </button>
         `;
@@ -714,10 +774,13 @@
               <span class="text-[10px] opacity-70">✎</span>
             </button>
           </div>
-          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight pt-1">
-            ${escapeHtml(vehicle.name)}
-            <span class="text-sm font-medium text-slate-400">(${escapeHtml(vehicle.nickname || vehicle.color || '')})</span>
-          </h2>
+          <div class="flex items-center gap-2.5 pt-1">
+            <span class="shrink-0">${getVehicleSvgIcon(vehicle, 'lg')}</span>
+            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight min-w-0">
+              ${escapeHtml(vehicle.name)}
+              <span class="text-sm font-medium text-slate-400">(${escapeHtml(vehicle.nickname || vehicle.color || '')})</span>
+            </h2>
+          </div>
           <p class="text-xs text-slate-300">${escapeHtml(vehicle.fullModel)} • ${escapeHtml(vehicle.statusNote || '')}</p>
           <p class="text-[11px] text-slate-400 pt-0.5">${escapeHtml(specsLine)}</p>
         </div>
@@ -858,7 +921,7 @@
         state.activeVehicleId = 'triton-jaonin';
         saveState();
         renderAll();
-        showToast('สลับไปใช้ "เจ้านิล" เพื่อถนอมโควตาประกันของ Nevo Q05 Ultra แล้วครับ');
+        showToast('สลับไปใช้ "เจ้านิล" เพื่อถนอมโควตาประกันของ เจ้าสีหมอก แล้วครับ');
       });
     } else {
       // Vehicle without annual warranty limit (e.g. เจ้านิล Triton 4WD)
@@ -869,17 +932,17 @@
           <div>
             <h2 class="text-sm font-extrabold text-amber-300">🛡️ โหมดขุนศึกสำรองไมล์ — ${escapeHtml(vehicle.name)}</h2>
             <p class="text-xs text-slate-300 mt-1">
-              ไม่มีข้อจำกัดโควตาเลขไมล์รายปี เหมาะสำหรับลุยสวน ขึ้นเขา 4WD และช่วยแบ่งเบาเลขไมล์ของ Nevo Q05 Ultra
+              ไม่มีข้อจำกัดโควตาเลขไมล์รายปี เหมาะสำหรับลุยสวน ขึ้นเขา 4WD และช่วยแบ่งเบาเลขไมล์ของ เจ้าสีหมอก
             </p>
             ${
               nevoPace
-                ? `<p class="text-[11px] text-slate-400 mt-1 tabular-nums">สถานะ Nevo Q05 Ultra ปัจจุบัน: ${formatNum(nevoPace.currentOdo)} / ${formatNum(nevoPace.annualLimit)} กม. (โควตา ${nevoPace.dailyAllowance.toFixed(1)} กม./วัน)</p>`
+                ? `<p class="text-[11px] text-slate-400 mt-1 tabular-nums">สถานะ เจ้าสีหมอก ปัจจุบัน: ${formatNum(nevoPace.currentOdo)} / ${formatNum(nevoPace.annualLimit)} กม. (โควตา ${nevoPace.dailyAllowance.toFixed(1)} กม./วัน)</p>`
                 : ''
             }
           </div>
           ${
             nevo
-              ? `<button id="btn-switch-back-nevo" type="button" class="btn-secondary text-xs px-3.5">⚡ ดูสถานะ Nevo Q05</button>`
+              ? `<button id="btn-switch-back-nevo" type="button" class="btn-secondary text-xs px-3.5">⚡ ดูสถานะ เจ้าสีหมอก</button>`
               : ''
           }
         </div>
@@ -1718,7 +1781,7 @@
     panel.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 class="text-base font-extrabold">✅ เช็กลิสต์ตรวจรับรถ 30 จุด (Nevo Q05 Ultra)</h3>
+          <h3 class="text-base font-extrabold">✅ เช็กลิสต์ตรวจรับรถ 30 จุด (เจ้าสีหมอก)</h3>
           <p class="text-xs text-slate-400">ติ๊กตรวจทีละจุดในวันรับรถ บันทึกอัตโนมัติแบบออฟไลน์</p>
         </div>
         <span class="mono-nums text-sm font-extrabold px-3 py-1.5 rounded-xl theme-bg-primary-soft theme-text-primary">
@@ -2166,7 +2229,7 @@
     saveState();
     switchTab('home');
     renderAll();
-    showToast('โหลดข้อมูลตัวอย่าง Nevo Q05 Ultra เรียบร้อยแล้ว');
+    showToast('โหลดข้อมูลตัวอย่าง เจ้าสีหมอก เรียบร้อยแล้ว');
   }
 
   // =========================================================================

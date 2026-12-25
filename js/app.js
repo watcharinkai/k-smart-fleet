@@ -3704,6 +3704,14 @@
     });
     document.getElementById('btn-admin-export-cbt')?.addEventListener('click', exportCbtNetworkReport);
 
+    // v1.8.3 In-App Community Share & QR Flyer Modal
+    document.getElementById('btn-open-app-share')?.addEventListener('click', () => {
+      openModal('modal-app-share-qr');
+      renderAppShareQrFlyer();
+    });
+    document.getElementById('btn-save-share-qr')?.addEventListener('click', saveAppShareQrImage);
+    document.getElementById('btn-copy-share-url')?.addEventListener('click', copyAppShareUrl);
+
     // v1.8.1 Community Support & Dynamic PromptPay QR Modal (081-345-6743)
     document.getElementById('btn-open-donation')?.addEventListener('click', () => {
       openModal('modal-donation');
@@ -3943,6 +3951,163 @@
   }
 
   window.SmartFleetPromptPay = { buildPromptPayPayload, crc16CcittFalse };
+
+  // =========================================================================
+  // 13B-2. v1.8.3 IN-APP SHARE QR FLYER CARD (COMMUNITY DISTRIBUTION)
+  // =========================================================================
+  const APP_SHARE_URL = 'https://watcharinkai.github.io/k-smart-fleet/';
+
+  async function renderAppShareQrFlyer() {
+    const canvas = document.getElementById('share-qr-canvas');
+    const fallback = document.getElementById('share-qr-fallback');
+    if (!canvas) return;
+
+    try {
+      const qrFactory = await ensureQrLibLoaded();
+      const qr = qrFactory(0, 'M');
+      qr.addData(APP_SHARE_URL);
+      qr.make();
+
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width; // 600
+      const H = canvas.height; // 780
+
+      // Background Deep Sea Navy Cockpit Gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+      bgGrad.addColorStop(0, '#0B132B');
+      bgGrad.addColorStop(0.55, '#1C2541');
+      bgGrad.addColorStop(1, '#0F172A');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle top accent bar
+      const barGrad = ctx.createLinearGradient(0, 0, W, 0);
+      barGrad.addColorStop(0, '#10B981');
+      barGrad.addColorStop(1, '#38BDF8');
+      ctx.fillStyle = barGrad;
+      ctx.fillRect(0, 0, W, 10);
+
+      const drawRoundedRect = (x, y, w, h, r) => {
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(x, y, w, h, r);
+        } else {
+          ctx.moveTo(x + r, y);
+          ctx.lineTo(x + w - r, y);
+          ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+          ctx.lineTo(x + w, y + h - r);
+          ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+          ctx.lineTo(x + r, y + h);
+          ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+          ctx.lineTo(x, y + r);
+          ctx.quadraticCurveTo(x, y, x + r, y);
+          ctx.closePath();
+        }
+        ctx.fill();
+      };
+
+      // Rounded K Logo emblem centered at top
+      const badgeSize = 68;
+      const badgeX = (W - badgeSize) / 2;
+      const badgeY = 34;
+      ctx.fillStyle = barGrad;
+      drawRoundedRect(badgeX, badgeY, badgeSize, badgeSize, 18);
+
+      ctx.fillStyle = '#06101F';
+      ctx.font = '800 38px Prompt, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('K', W / 2, badgeY + 48);
+
+      // App Title & Slogan
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = '800 30px Prompt, sans-serif';
+      ctx.fillText('K Smart Fleet', W / 2, 140);
+
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = '600 20px Prompt, sans-serif';
+      ctx.fillText('สมุดพกดูแลรถอัจฉริยะ (ฉบับชุมชน)', W / 2, 174);
+
+      // White QR Card Container
+      const cardW = 410;
+      const cardH = 410;
+      const cardX = (W - cardW) / 2;
+      const cardY = 200;
+      ctx.fillStyle = '#FFFFFF';
+      drawRoundedRect(cardX, cardY, cardW, cardH, 26);
+
+      // Draw crisp QR matrix inside white card with generous 4-module quiet zone
+      const count = qr.getModuleCount();
+      const quiet = 4;
+      const cellSize = Math.floor((cardW - 36) / (count + quiet * 2));
+      const actualPx = cellSize * count;
+      const startX = Math.floor(cardX + (cardW - actualPx) / 2);
+      const startY = Math.floor(cardY + (cardH - actualPx) / 2);
+
+      ctx.fillStyle = '#0B132B';
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) {
+            ctx.fillRect(startX + c * cellSize, startY + r * cellSize, cellSize, cellSize);
+          }
+        }
+      }
+
+      // Feature Highlights & Install Guide Footer
+      ctx.fillStyle = '#34D399';
+      ctx.font = '700 18px Prompt, sans-serif';
+      ctx.fillText('⚡ รองรับรถ EV & รถน้ำมัน • 🗺️ ชาร์จครบ 77 จังหวัด', W / 2, 650);
+
+      ctx.fillStyle = '#E2E8F0';
+      ctx.font = '600 17px Prompt, sans-serif';
+      ctx.fillText('สแกนเพื่อเปิดใช้งานฟรี • กด “เพิ่มลงหน้าจอหลัก” เพื่อติดตั้ง', W / 2, 686);
+
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = '600 16px JetBrains Mono, monospace';
+      ctx.fillText(APP_SHARE_URL, W / 2, 728);
+
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '500 14px Prompt, sans-serif';
+      ctx.fillText('100% ฟรี • เก็บข้อมูลส่วนตัวบนเครื่องของคุณ • ใช้งานออฟไลน์ได้', W / 2, 756);
+
+      canvas.classList.remove('hidden');
+      fallback?.classList.add('hidden');
+    } catch (_) {
+      canvas.classList.add('hidden');
+      fallback?.classList.remove('hidden');
+    }
+  }
+
+  function saveAppShareQrImage() {
+    const canvas = document.getElementById('share-qr-canvas');
+    if (!canvas || canvas.classList.contains('hidden')) {
+      showToast('ยังไม่มีภาพการ์ด QR ให้บันทึก กรุณาลองใหม่ขณะออนไลน์', 'warning');
+      return;
+    }
+    try {
+      const link = document.createElement('a');
+      link.download = 'K_SmartFleet_Share_QR_Flyer.png';
+      link.href = canvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('บันทึกรูปการ์ด QR ชวนติดตั้งลงเครื่องแล้ว พร้อมส่งเข้ากลุ่ม LINE ได้เลยครับ! 📲', 'success');
+    } catch (_) {
+      showToast('ไม่สามารถบันทึกภาพอัตโนมัติได้ สามารถแคปหน้าจอแทนได้เลยครับ', 'warning');
+    }
+  }
+
+  function copyAppShareUrl() {
+    const done = () => showToast('คัดลอกลิงก์ติดตั้งเรียบร้อย พร้อมส่งต่อใน LINE แล้วครับ!', 'success');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(APP_SHARE_URL).then(done).catch(() => {
+        fallbackCopyText(APP_SHARE_URL);
+        done();
+      });
+    } else {
+      fallbackCopyText(APP_SHARE_URL);
+      done();
+    }
+  }
 
   // =========================================================================
   // 13C. v1.8.2 GENTLE 90-DAY FREQUENCY & DISMISSAL LOGIC

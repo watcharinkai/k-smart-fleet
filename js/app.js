@@ -578,40 +578,56 @@
     return data;
   }
 
+  let isFirstRunNeedsOnboarding = false;
+
+  function createEmptyCommunityState() {
+    return {
+      schemaVersion: '1.6.0',
+      appTitle: 'K Smart Fleet Hub',
+      owner: 'เจ้าของรถ',
+      activeVehicleId: null,
+      settings: {
+        reimbursementRate: 4.0,
+        evHomeTariff: 4.2,
+        evDcAvgTariff: 7.5,
+        dieselRefPrice: 32.94,
+        co2FactorKgPerKm: 0.15
+      },
+      vehicles: [],
+      logs: [],
+      trips: [],
+      day1Checklist: deepClone(FALLBACK_SEED.day1Checklist),
+      customContacts: []
+    };
+  }
+
   async function loadInitialState() {
+    // Check current key and legacy key so returning users (e.g. Kru Kai) bypass onboarding seamlessly
+    const keysToCheck = [STORAGE_KEY, '0969k_smart_fleet_state_v1'];
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
-          state = sanitizeLegacyState(parsed);
-          return;
+      for (const k of keysToCheck) {
+        const raw = window.localStorage.getItem(k);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
+            state = sanitizeLegacyState(parsed);
+            if (k !== STORAGE_KEY) saveState();
+            isFirstRunNeedsOnboarding = false;
+            return;
+          }
         }
       }
     } catch (err) {
       console.warn('LocalStorage read fallback:', err);
     }
 
-    // Attempt fetching data/backup-template.json, fallback cleanly to embedded seed
-    try {
-      const res = await fetch('./data/backup-template.json');
-      if (res.ok) {
-        const template = await res.json();
-        if (template && Array.isArray(template.vehicles)) {
-          state = sanitizeLegacyState(template);
-          saveState();
-          return;
-        }
-      }
-    } catch (_) {
-      // Expected when opened directly via file:// or completely offline first run
-    }
-
-    state = deepClone(FALLBACK_SEED);
-    saveState();
+    // First-time user (no saved profile in localStorage): start clean & trigger onboarding modal
+    state = createEmptyCommunityState();
+    isFirstRunNeedsOnboarding = true;
   }
 
   function getActiveVehicle() {
+    if (!state || !Array.isArray(state.vehicles) || state.vehicles.length === 0) return null;
     return state.vehicles.find((v) => v.id === state.activeVehicleId) || state.vehicles[0];
   }
 
@@ -663,14 +679,19 @@
   }
 
   function applyVehicleTheme(vehicle) {
-    const theme = vehicle.theme || (vehicle.type === 'EV' ? 'nevo' : 'triton');
+    const theme = vehicle?.theme || (vehicle?.type === 'EV' ? 'nevo' : 'triton');
     document.body.setAttribute('data-theme', theme);
     const metaTheme = document.getElementById('meta-theme-color');
     if (metaTheme) {
-      metaTheme.setAttribute(
-        'content',
-        theme === 'triton' ? '#09090B' : theme === 'custom' ? '#0F172A' : '#0B132B'
-      );
+      const themeHex =
+        theme === 'triton'
+          ? '#09090B'
+          : theme === 'emerald'
+          ? '#062019'
+          : theme === 'custom'
+          ? '#0F172A'
+          : '#0B132B';
+      metaTheme.setAttribute('content', themeHex);
     }
   }
 
@@ -708,15 +729,56 @@
   }
 
   // =========================================================================
-  // 6. TAB 1: HOME COCKPIT RENDERING & TRUE VEHICLE SVG ICONS
+  // 6. TAB 1: HOME COCKPIT RENDERING & TRUE VEHICLE SVG ICONS (4 BODY TYPES)
   // =========================================================================
   function getVehicleSvgIcon(vehicle, size = 'sm') {
-    const isEv = vehicle.type === 'EV';
+    const isEv = vehicle?.type === 'EV';
+    const style = vehicle?.iconStyle || (isEv ? 'suv' : 'pickup');
     const w = size === 'lg' ? 52 : 30;
     const h = size === 'lg' ? 30 : 18;
+    const accent =
+      vehicle?.theme === 'triton'
+        ? '#F59E0B'
+        : vehicle?.theme === 'emerald'
+        ? '#34D399'
+        : vehicle?.theme === 'custom'
+        ? '#A78BFA'
+        : '#38BDF8';
 
-    if (isEv) {
-      // เจ้าสีหมอก — Sleek EV SUV in metallic Starlight Grey (#94A3B8 / #CBD5E1) + Electric Sky Blue (#38BDF8) accents
+    if (style === 'sedan') {
+      return `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 36" width="${w}" height="${h}" aria-hidden="true">
+          <path d="M6 23 L9 18 L18 17 L24 10 C27 8.5 34 8 40 9.5 L47 15 L57 17 C59.5 18 60 21 59 23.5 L56 25 L8 25 Z"
+                fill="#CBD5E1" stroke="${accent}" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M21 16 L26 11 L39 11 L45 16 Z" fill="#0F172A" stroke="${accent}" stroke-width="0.9"/>
+          <path d="M52 19 L58.5 19.5" stroke="${accent}" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="18" cy="25.5" r="5" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.5"/>
+          <circle cx="18" cy="25.5" r="1.8" fill="${accent}"/>
+          <circle cx="47" cy="25.5" r="5" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.5"/>
+          <circle cx="47" cy="25.5" r="1.8" fill="${accent}"/>
+        </svg>
+      `;
+    }
+
+    if (style === 'van') {
+      return `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 36" width="${w}" height="${h}" aria-hidden="true">
+          <path d="M7 24 L7 10 C7 8 9 7 12 7 L44 7 C48 7 52 10 55 15 L58 17 C59.5 18 60 20 60 23 L57 25 L8 25 Z"
+                fill="#CBD5E1" stroke="${accent}" stroke-width="1.6" stroke-linejoin="round"/>
+          <rect x="12" y="10" width="11" height="6" rx="1.2" fill="#0F172A" stroke="${accent}" stroke-width="0.8"/>
+          <rect x="26" y="10" width="11" height="6" rx="1.2" fill="#0F172A" stroke="${accent}" stroke-width="0.8"/>
+          <path d="M40 10 L47 10 L51 16 L40 16 Z" fill="#0F172A" stroke="${accent}" stroke-width="0.8"/>
+          <rect x="54.5" y="18" width="4.5" height="2.4" rx="1" fill="${accent}"/>
+          <circle cx="17" cy="25.5" r="5.2" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.5"/>
+          <circle cx="17" cy="25.5" r="1.8" fill="${accent}"/>
+          <circle cx="48" cy="25.5" r="5.2" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.5"/>
+          <circle cx="48" cy="25.5" r="1.8" fill="${accent}"/>
+        </svg>
+      `;
+    }
+
+    if (style === 'suv') {
+      // เจ้าสีหมอก / EV SUV — Metallic Starlight Grey (#94A3B8 / #CBD5E1) + Theme Accent (#38BDF8)
       return `
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 36" width="${w}" height="${h}" aria-hidden="true">
           <defs>
@@ -726,24 +788,20 @@
               <stop offset="100%" stop-color="#94A3B8"/>
             </linearGradient>
           </defs>
-          <!-- Sleek EV SUV silhouette -->
           <path d="M8 24 L10 17 L19 10 C22 8 27 7 35 7 L44 8 C48 9 51 12 54 15 L58 18 C60 19 60 22 59 24 L56 26 L8 26 Z"
-                fill="url(#evBodyGrad)" stroke="#38BDF8" stroke-width="1.6" stroke-linejoin="round"/>
-          <!-- Panoramic cabin glass -->
-          <path d="M18 15 L23 10.5 L39 10.5 L47 15 Z" fill="#0F172A" stroke="#38BDF8" stroke-width="0.9" opacity="0.92"/>
-          <!-- Electric Sky Blue LED DRL & charge accent -->
-          <path d="M51 18.5 L58.5 19.2" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round"/>
-          <path d="M9.5 18.5 L14 18.5" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"/>
-          <!-- Aero alloy wheels -->
+                fill="url(#evBodyGrad)" stroke="${accent}" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M18 15 L23 10.5 L39 10.5 L47 15 Z" fill="#0F172A" stroke="${accent}" stroke-width="0.9" opacity="0.92"/>
+          <path d="M51 18.5 L58.5 19.2" stroke="${accent}" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M9.5 18.5 L14 18.5" stroke="${accent}" stroke-width="1.8" stroke-linecap="round"/>
           <circle cx="19" cy="26" r="5.5" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.6"/>
-          <circle cx="19" cy="26" r="2" fill="#38BDF8"/>
+          <circle cx="19" cy="26" r="2" fill="${accent}"/>
           <circle cx="47" cy="26" r="5.5" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.6"/>
-          <circle cx="47" cy="26" r="2" fill="#38BDF8"/>
+          <circle cx="47" cy="26" r="2" fill="${accent}"/>
         </svg>
       `;
     }
 
-    // เจ้านิล — Rugged 4WD Pickup Truck in glossy Obsidian Black (#0F172A / #1E293B) + Amber Gold (#F59E0B) accents
+    // pickup — เจ้านิล / Rugged 4WD Pickup in glossy Obsidian Black (#0F172A / #1E293B) + Accent (#F59E0B)
     return `
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 36" width="${w}" height="${h}" aria-hidden="true">
         <defs>
@@ -752,20 +810,16 @@
             <stop offset="100%" stop-color="#0F172A"/>
           </linearGradient>
         </defs>
-        <!-- Rugged 4-Door Pickup Truck silhouette -->
         <path d="M5 16 L24 16 L26 9 C27 7.5 29 7 32 7 L43 7 C46 7 48 9 50 13 L58 15 C60 15.8 60.5 18 60.5 21 L59 25 L5 25 Z"
-              fill="url(#tritonBodyGrad)" stroke="#F59E0B" stroke-width="1.8" stroke-linejoin="round"/>
-        <!-- Double-cab tinted windows -->
-        <path d="M27.5 14 L29 9.5 L42.5 9.5 L46.5 14 Z" fill="#09090B" stroke="#F59E0B" stroke-width="0.9"/>
-        <line x1="36" y1="9.5" x2="36" y2="14" stroke="#F59E0B" stroke-width="0.9"/>
-        <!-- Bed roll-bar / side trim & amber headlamp -->
-        <line x1="6" y1="19.5" x2="54" y2="19.5" stroke="#F59E0B" stroke-width="1" opacity="0.65"/>
-        <rect x="55" y="16.5" width="4.5" height="2.6" rx="1" fill="#F59E0B"/>
-        <!-- Heavy-duty 4WD tires -->
-        <circle cx="17" cy="26" r="6" fill="#09090B" stroke="#F59E0B" stroke-width="1.8"/>
-        <circle cx="17" cy="26" r="2.2" fill="#F59E0B"/>
-        <circle cx="48" cy="26" r="6" fill="#09090B" stroke="#F59E0B" stroke-width="1.8"/>
-        <circle cx="48" cy="26" r="2.2" fill="#F59E0B"/>
+              fill="url(#tritonBodyGrad)" stroke="${accent}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M27.5 14 L29 9.5 L42.5 9.5 L46.5 14 Z" fill="#09090B" stroke="${accent}" stroke-width="0.9"/>
+        <line x1="36" y1="9.5" x2="36" y2="14" stroke="${accent}" stroke-width="0.9"/>
+        <line x1="6" y1="19.5" x2="54" y2="19.5" stroke="${accent}" stroke-width="1" opacity="0.65"/>
+        <rect x="55" y="16.5" width="4.5" height="2.6" rx="1" fill="${accent}"/>
+        <circle cx="17" cy="26" r="6" fill="#09090B" stroke="${accent}" stroke-width="1.8"/>
+        <circle cx="17" cy="26" r="2.2" fill="${accent}"/>
+        <circle cx="48" cy="26" r="6" fill="#09090B" stroke="${accent}" stroke-width="1.8"/>
+        <circle cx="48" cy="26" r="2.2" fill="${accent}"/>
       </svg>
     `;
   }
@@ -801,6 +855,24 @@
 
   function renderHomeTab() {
     const vehicle = getActiveVehicle();
+    if (!vehicle) {
+      applyVehicleTheme({ theme: 'nevo', type: 'EV' });
+      const sw = document.getElementById('vehicle-switcher');
+      if (sw) sw.innerHTML = '';
+      const heroEl = document.getElementById('home-vehicle-hero');
+      if (heroEl) {
+        heroEl.innerHTML = `
+          <div class="text-center py-6 space-y-3">
+            <div class="text-3xl">🚗</div>
+            <h2 class="text-lg font-extrabold">ยินดีต้อนรับสู่ K Smart Fleet</h2>
+            <p class="text-xs text-slate-300">เริ่มต้นตั้งค่ารถคันแรกของคุณเพื่อเปิดใช้งานสมุดพกดูแลรถ</p>
+            <button type="button" id="btn-reopen-onboarding" class="btn-primary text-sm px-5">🚀 ตั้งค่ารถคันแรก</button>
+          </div>
+        `;
+        document.getElementById('btn-reopen-onboarding')?.addEventListener('click', () => openModal('modal-onboarding'));
+      }
+      return;
+    }
     applyVehicleTheme(vehicle);
     renderVehicleSwitcher();
 
@@ -1391,6 +1463,10 @@
   // =========================================================================
   function openQuickLogModal() {
     const vehicle = getActiveVehicle();
+    if (!vehicle) {
+      openModal('modal-onboarding');
+      return;
+    }
     const isEv = vehicle.type === 'EV';
 
     document.getElementById('ql-vehicle-subtitle').textContent = `กำลังบันทึกให้: ${vehicle.name} (${vehicle.plate})`;
@@ -2281,6 +2357,7 @@
 
   function renderGarageTab() {
     const vehicle = getActiveVehicle();
+    if (!vehicle) return;
     const labelEl = document.getElementById('garage-active-label');
     if (labelEl) {
       labelEl.textContent = `กำลังดูข้อมูล: ${vehicle.name} (${vehicle.plate}) • ${vehicle.fullModel}`;
@@ -2663,7 +2740,9 @@
           throw new Error('โครงสร้างไฟล์ JSON ไม่ถูกต้อง');
         }
         state = sanitizeLegacyState(parsed);
+        isFirstRunNeedsOnboarding = false;
         saveState();
+        closeModal('modal-onboarding');
         renderAll();
         showToast('นำเข้าฐานข้อมูล JSON สำเร็จครบถ้วน!');
       } catch (err) {
@@ -2771,13 +2850,148 @@
   }
 
   function openSosModal() {
-    const v = getActiveVehicle();
+    const v = getActiveVehicle() || { type: 'EV', name: 'รถของคุณ', glovebox: {} };
     document.getElementById('sos-playbooks-container').innerHTML = Emergency.renderPlaybooksHtml(v.type);
     document.getElementById('sos-speeddial-container').innerHTML = Emergency.renderSpeedDialHtml(
       state.customContacts,
       v
     );
     openModal('modal-sos');
+  }
+
+  // =========================================================================
+  // 12B. v1.6.0 FIRST-TIME USER ONBOARDING LOGIC
+  // =========================================================================
+  function setOnboardingType(type) {
+    const isEv = type === 'EV';
+    document.getElementById('ob-type').value = isEv ? 'EV' : 'ICE';
+    document.getElementById('btn-ob-type-ev')?.classList.toggle('active', isEv);
+    document.getElementById('btn-ob-type-ice')?.classList.toggle('active', !isEv);
+    document.getElementById('ob-ev-specs')?.classList.toggle('hidden', !isEv);
+    document.getElementById('ob-ice-specs')?.classList.toggle('hidden', isEv);
+  }
+
+  function handleOnboardingSubmit(e) {
+    e.preventDefault();
+    const name = document.getElementById('ob-name').value.trim();
+    const plate = document.getElementById('ob-plate').value.trim();
+    if (!name || !plate) {
+      showToast('กรุณากรอกชื่อรถคู่ใจและทะเบียนรถ', 'error');
+      return;
+    }
+
+    const rawType = document.getElementById('ob-type').value;
+    const isEv = rawType === 'EV';
+    const iconStyle = document.getElementById('ob-icon').value || (isEv ? 'suv' : 'pickup');
+    const theme = document.getElementById('ob-theme').value || (isEv ? 'nevo' : 'triton');
+    const today = new Date().toISOString().slice(0, 10);
+
+    let odo = 0;
+    let specs = {};
+    let vehicleType = 'EV';
+    let statusNote = 'ไฟฟ้า 100%';
+
+    if (isEv) {
+      const batteryKwh = parseFloat(document.getElementById('ob-battery-kwh').value) || 51.9;
+      const dcChargeKw = parseFloat(document.getElementById('ob-dc-kw').value) || 120;
+      odo = parseFloat(document.getElementById('ob-odo-ev').value) || 0;
+      specs = {
+        batteryKwh,
+        batteryChemistry: 'EV Battery',
+        acChargeKw: 6.6,
+        dcChargeKw,
+        dcChargeTime: '30–80% ชาร์จเร็ว',
+        tires: 'มาตรฐานโรงงาน',
+        tirePsiFront: 36,
+        tirePsiRear: 36,
+        drivetrain: 'Electric'
+      };
+    } else {
+      const fuelChoice = document.getElementById('ob-fuel-type').value || 'ดีเซล B7';
+      const tankLiters = parseFloat(document.getElementById('ob-tank-liters').value) || 60;
+      odo = parseFloat(document.getElementById('ob-odo-ice').value) || 0;
+      vehicleType = fuelChoice.includes('ดีเซล') ? 'DIESEL' : 'BENZINE';
+      statusNote = fuelChoice;
+      specs = {
+        tankLiters,
+        fuelType: fuelChoice,
+        tires: 'มาตรฐานโรงงาน',
+        tirePsiFront: 34,
+        tirePsiRear: 34,
+        drivetrain: fuelChoice
+      };
+    }
+
+    const firstVehicle = {
+      id: 'vehicle-1',
+      name,
+      nickname: isEv ? 'EV คู่ใจ' : 'รถคู่ใจ',
+      fullModel: isEv ? `${name} (EV)` : `${name} (${statusNote})`,
+      plate,
+      type: vehicleType,
+      iconStyle,
+      theme,
+      status: 'พร้อมออกเดินทาง',
+      statusNote,
+      year: new Date().getFullYear(),
+      odometer: odo,
+      deliveryDate: today,
+      warranty: isEv
+        ? { enabled: true, annualLimitKm: 50000, cycleDays: 365, cycleStartOdo: odo }
+        : { enabled: false, annualLimitKm: 0, cycleDays: 365, cycleStartOdo: odo },
+      specs,
+      glovebox: {
+        insuranceCompany: 'ประกันภัยรถยนต์',
+        insurancePolicy: 'รอระบุเลขกรมธรรม์',
+        insuranceExpiry: '',
+        taxExpiry: '',
+        roadsidePhone: '1193',
+        serviceCenter: ''
+      },
+      batteryHealth: [
+        {
+          id: `bh-init-${Date.now()}`,
+          date: today,
+          odometer: odo,
+          soh: isEv ? 100.0 : null,
+          volt12v: 12.7,
+          note: 'ค่าเริ่มต้นวันเปิดสมุดพก'
+        }
+      ],
+      maintenanceAlerts: [
+        {
+          id: `ma-init-${Date.now()}`,
+          title: isEv ? 'ตรวจเช็กระยะ 10,000 กม. และสลับยาง' : 'เปลี่ยนถ่ายน้ำมันเครื่องและไส้กรอง (ทุกระยะ 10,000 กม.)',
+          dueOdo: odo + 10000,
+          dueDate: '',
+          severity: 'info',
+          done: false,
+          note: 'รายการแจ้งเตือนเริ่มต้นอัตโนมัติ'
+        }
+      ]
+    };
+
+    state.vehicles = [firstVehicle];
+    state.activeVehicleId = firstVehicle.id;
+    isFirstRunNeedsOnboarding = false;
+    saveState();
+    closeModal('modal-onboarding');
+    switchTab('home');
+    renderAll();
+    showToast(`ยินดีต้อนรับ! เริ่มต้นดูแล "${name}" บน K Smart Fleet แล้วครับ 🚀`);
+  }
+
+  function restoreKruKaiDefaultFleet(skipConfirm = false) {
+    if (!skipConfirm && !window.confirm('ต้องการรีเซ็ตและคืนค่าเริ่มต้นรถครูไก่ (เจ้าสีหมอก & เจ้านิล) ใช่หรือไม่?')) {
+      return;
+    }
+    state = deepClone(FALLBACK_SEED);
+    isFirstRunNeedsOnboarding = false;
+    saveState();
+    closeModal('modal-onboarding');
+    switchTab('home');
+    renderAll();
+    showToast('คืนค่าเริ่มต้นรถครูไก่ (เจ้าสีหมอก & เจ้านิล) เรียบร้อยแล้วครับ!');
   }
 
   function openAddTripModal() {
@@ -2859,8 +3073,40 @@
     });
     document.querySelectorAll('.modal-backdrop').forEach((bd) => {
       bd.addEventListener('click', (e) => {
-        if (e.target === bd) bd.classList.remove('open');
+        if (e.target === bd) {
+          if (bd.id === 'modal-onboarding' && state.vehicles.length === 0) return;
+          bd.classList.remove('open');
+        }
       });
+    });
+
+    // v1.6.0 Onboarding Modal Events
+    document.getElementById('btn-ob-type-ev')?.addEventListener('click', () => setOnboardingType('EV'));
+    document.getElementById('btn-ob-type-ice')?.addEventListener('click', () => setOnboardingType('ICE'));
+    document.querySelectorAll('#ob-icon-picker [data-ob-icon]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('ob-icon').value = btn.dataset.obIcon;
+        document.querySelectorAll('#ob-icon-picker [data-ob-icon]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+      });
+    });
+    document.querySelectorAll('#ob-theme-picker [data-ob-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.obTheme;
+        document.getElementById('ob-theme').value = t;
+        document.querySelectorAll('#ob-theme-picker [data-ob-theme]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        applyVehicleTheme({ theme: t });
+      });
+    });
+    document.getElementById('form-onboarding')?.addEventListener('submit', handleOnboardingSubmit);
+    document.getElementById('btn-ob-import-backup')?.addEventListener('click', () => {
+      document.getElementById('input-import-json')?.click();
+    });
+    document.getElementById('btn-ob-restore-krukai')?.addEventListener('click', () => {
+      restoreKruKaiDefaultFleet(true);
     });
 
     // Map Filters & Center GPS
@@ -2969,6 +3215,7 @@
         fullModel: document.getElementById('av-model').value.trim() || name,
         plate,
         type,
+        iconStyle: document.getElementById('av-icon')?.value || (type === 'EV' ? 'suv' : 'pickup'),
         theme: document.getElementById('av-theme').value,
         status: odo === 0 ? 'พร้อมออกเดินทาง' : 'กำลังใช้งาน',
         statusNote: 'เพิ่มเข้าโรงรถผ่านแอป K Smart Fleet',
@@ -3038,14 +3285,22 @@
       handleImportJson(e.target.files?.[0]);
       e.target.value = '';
     });
+    document.getElementById('btn-restore-krukai-preset')?.addEventListener('click', () => {
+      restoreKruKaiDefaultFleet(false);
+    });
     document.getElementById('btn-load-demo-ev')?.addEventListener('click', loadDemoEvData);
     document.getElementById('btn-reset-factory')?.addEventListener('click', () => {
-      if (!window.confirm('รีเซ็ตข้อมูลทั้งหมดกลับเป็นค่าเริ่มต้นใช่หรือไม่?')) return;
-      state = deepClone(FALLBACK_SEED);
-      saveState();
+      if (!window.confirm('ล้างข้อมูลทั้งหมดและเปิดหน้าตั้งค่ารถคันแรกสำหรับผู้ใช้ใหม่ใช่หรือไม่?')) return;
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+        window.localStorage.removeItem('0969k_smart_fleet_state_v1');
+      } catch (_) {}
+      state = createEmptyCommunityState();
+      isFirstRunNeedsOnboarding = true;
       switchTab('home');
       renderAll();
-      showToast('รีเซ็ตข้อมูลกลับค่าเริ่มต้นเรียบร้อยแล้ว');
+      openModal('modal-onboarding');
+      showToast('ล้างข้อมูลเรียบร้อย เริ่มต้นตั้งค่ารถคันแรกได้เลยครับ', 'info');
     });
 
     // Online / Offline Status Indicator
@@ -3076,6 +3331,9 @@
     bindEvents();
     updateTimerDisplay();
     renderAll();
+    if (isFirstRunNeedsOnboarding) {
+      openModal('modal-onboarding');
+    }
     registerServiceWorker();
   }
 

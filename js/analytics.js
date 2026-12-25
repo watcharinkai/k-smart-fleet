@@ -265,15 +265,14 @@ window.SmartFleetAnalytics = (() => {
    * Helper: derive practical EV & Diesel cost/km using real logged averages or realistic defaults
    */
   function getFleetComparisonBenchmarks(state) {
-    const nevo = state.vehicles.find((v) => v.type === 'EV') || state.vehicles[0];
-    const triton = state.vehicles.find((v) => v.type !== 'EV') || state.vehicles[1];
+    const vehicles = (state && Array.isArray(state.vehicles)) ? state.vehicles : [];
+    const logs = (state && Array.isArray(state.logs)) ? state.logs : [];
+    const nevo = vehicles.find((v) => v.type === 'EV') || null;
+    const triton = vehicles.find((v) => v.type !== 'EV') || null;
 
-    const nevoMetrics = nevo ? computeFuelioMetrics(state.logs, nevo) : null;
-    const tritonMetrics = triton ? computeFuelioMetrics(state.logs, triton) : null;
+    const nevoMetrics = nevo ? computeFuelioMetrics(logs, nevo) : null;
+    const tritonMetrics = triton ? computeFuelioMetrics(logs, triton) : null;
 
-    // Realistic fallback benchmarks when Day 1 EV has 0 logs yet:
-    // Nevo Q05 Ultra ~6.8 km/kWh * ~5.6 THB/kWh mixed home/DC ≈ 0.82 THB/km
-    // Triton 2.5 4WD ~10.8 km/L @ 32.94 THB/L ≈ 3.05 THB/km
     const evCostPerKm =
       nevoMetrics && nevoMetrics.costPerKm ? nevoMetrics.costPerKm : 0.82;
     const dieselCostPerKm =
@@ -285,8 +284,8 @@ window.SmartFleetAnalytics = (() => {
       tritonMetrics && tritonMetrics.avgEfficiency ? tritonMetrics.avgEfficiency : 10.8;
 
     return {
-      evName: nevo ? nevo.name : 'เจ้าสีหมอก',
-      dieselName: triton ? triton.name : 'เจ้านิล',
+      evName: nevo ? nevo.name : 'รถไฟฟ้า (EV)',
+      dieselName: triton ? triton.name : 'รถน้ำมัน (มาตรฐาน)',
       evCostPerKm,
       dieselCostPerKm,
       evEfficiency,

@@ -386,15 +386,20 @@
         </div>
 
         <div class="cockpit-subcard p-4 space-y-3 border-amber-500/30">
-          <h4 class="text-sm font-bold text-amber-300">⚙️ จัดการข้อมูลตัวอย่างและค่าเริ่มต้น</h4>
-          <p class="text-xs text-slate-400">ทดลองดูตัวอย่างสถิติการวิ่งของ เจ้าสีหมอก หรือรีเซ็ตข้อมูลกลับสู่ค่าเริ่มต้น</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button id="btn-load-demo-ev" type="button" class="btn-secondary text-xs">
-              ⚡ โหลดข้อมูลตัวอย่าง เจ้าสีหมอก
+          <h4 class="text-sm font-bold text-amber-300">⚙️ ตั้งค่าขั้นสูง & ค่าเริ่มต้น</h4>
+          <p class="text-xs text-slate-400">คืนค่าข้อมูลรถคู่ใจของครูไก่ในคลิกเดียว โหลดข้อมูลตัวอย่าง หรือล้างข้อมูลเพื่อเริ่มต้นตั้งค่ารถใหม่</p>
+          <div class="space-y-2.5">
+            <button id="btn-restore-krukai-preset" type="button" class="btn-secondary w-full text-xs border-sky-400/40 text-sky-200">
+              🔄 รีเซ็ตและคืนค่าเริ่มต้นรถครูไก่ (เจ้าสีหมอก &amp; เจ้านิล)
             </button>
-            <button id="btn-reset-factory" type="button" class="btn-danger text-xs">
-              ↺ รีเซ็ตข้อมูลกลับค่าเริ่มต้น
-            </button>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button id="btn-load-demo-ev" type="button" class="btn-secondary text-xs">
+                ⚡ โหลดข้อมูลตัวอย่าง เจ้าสีหมอก
+              </button>
+              <button id="btn-reset-factory" type="button" class="btn-danger text-xs">
+                🧹 เริ่มต้นตั้งค่ารถใหม่ (ผู้ใช้ใหม่)
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -674,9 +679,20 @@
             <input id="av-limit" type="number" inputmode="decimal" min="0" value="0" class="cockpit-input tabular-nums" placeholder="0 = ไม่จำกัด" />
           </div>
         </div>
-        <div>
-          <label for="av-tires" class="block text-xs font-semibold text-slate-300 mb-1">ขนาดยาง</label>
-          <input id="av-tires" type="text" class="cockpit-input" placeholder="เช่น 215/55 R17" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="av-icon" class="block text-xs font-semibold text-slate-300 mb-1">รูปทรงรถ</label>
+            <select id="av-icon" class="cockpit-input">
+              <option value="suv">SUV / ครอสโอเวอร์</option>
+              <option value="sedan">รถเก๋ง (Sedan)</option>
+              <option value="pickup">รถกระบะ (Pickup)</option>
+              <option value="van">รถตู้ (Van)</option>
+            </select>
+          </div>
+          <div>
+            <label for="av-tires" class="block text-xs font-semibold text-slate-300 mb-1">ขนาดยาง</label>
+            <input id="av-tires" type="text" class="cockpit-input" placeholder="เช่น 215/55 R17" />
+          </div>
         </div>
         <button type="submit" class="btn-primary w-full">บันทึกและสลับไปใช้งานรถคันนี้</button>
       </form>
@@ -776,6 +792,144 @@
           <input id="al-note" type="text" class="cockpit-input" placeholder="เช่น แรงดันลมยาง 36 PSI" />
         </div>
         <button type="submit" class="btn-primary w-full">บันทึกแจ้งเตือน</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 7: FIRST-TIME USER ONBOARDING (#modal-onboarding — v1.6.0)
+       ======================================================================= -->
+  <div id="modal-onboarding" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ob-title">
+    <div class="modal-sheet space-y-4">
+      <div class="space-y-1.5 text-center sm:text-left">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-[11px] font-bold">
+          <span>✨ สมุดพกดูแลรถส่วนตัว 100% บนเครื่องคุณ</span>
+        </div>
+        <h3 id="ob-title" class="text-base sm:text-lg font-extrabold leading-snug text-slate-100">
+          🚗 ยินดีต้อนรับสู่ K Smart Fleet: เริ่มต้นตั้งค่ารถคันแรกของคุณ
+        </h3>
+        <p class="text-xs text-slate-400">กรอกข้อมูลพื้นฐานไม่กี่ช่อง ก็เริ่มจดชาร์จไฟ เติมน้ำมัน และดูแลรถคู่ใจได้ทันที</p>
+      </div>
+
+      <form id="form-onboarding" class="space-y-3.5">
+        <!-- 1 & 2. Name + License Plate -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="ob-name" class="block text-xs font-semibold text-slate-300 mb-1">1. ชื่อรถคู่ใจ *</label>
+            <input id="ob-name" type="text" required class="cockpit-input" placeholder="เช่น รถตู้ชุมชน, รถกระบะประจำบ้าน" />
+          </div>
+          <div>
+            <label for="ob-plate" class="block text-xs font-semibold text-slate-300 mb-1">2. ทะเบียนรถ *</label>
+            <input id="ob-plate" type="text" required class="cockpit-input" placeholder="เช่น นข 1234 ชุมพร" />
+          </div>
+        </div>
+
+        <!-- 3. Vehicle Type Segmented Switch -->
+        <div>
+          <span class="block text-xs font-semibold text-slate-300 mb-1.5">3. ประเภทรถ</span>
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-black/35 border border-white/10">
+            <button id="btn-ob-type-ev" type="button" class="filter-chip active justify-center text-xs sm:text-sm">
+              ⚡ รถไฟฟ้า 100% (EV)
+            </button>
+            <button id="btn-ob-type-ice" type="button" class="filter-chip justify-center text-xs sm:text-sm">
+              ⛽ รถใช้น้ำมัน (ICE/Hybrid)
+            </button>
+          </div>
+          <input type="hidden" id="ob-type" value="EV" />
+        </div>
+
+        <!-- 4. Dynamic Specs -->
+        <div id="ob-ev-specs" class="grid grid-cols-3 gap-2">
+          <div>
+            <label for="ob-battery-kwh" class="block text-[11px] font-semibold text-slate-300 mb-1">แบตเตอรี่ (kWh)</label>
+            <input id="ob-battery-kwh" type="number" inputmode="decimal" step="0.1" min="5" value="51.9" class="cockpit-input tabular-nums" />
+          </div>
+          <div>
+            <label for="ob-dc-kw" class="block text-[11px] font-semibold text-slate-300 mb-1">ชาร์จ DC (kW)</label>
+            <input id="ob-dc-kw" type="number" inputmode="decimal" step="1" min="0" value="120" class="cockpit-input tabular-nums" />
+          </div>
+          <div>
+            <label for="ob-odo-ev" class="block text-[11px] font-semibold text-slate-300 mb-1">เลขไมล์ (กม.)</label>
+            <input id="ob-odo-ev" type="number" inputmode="decimal" step="1" min="0" value="0" class="cockpit-input tabular-nums" />
+          </div>
+        </div>
+
+        <div id="ob-ice-specs" class="hidden grid grid-cols-3 gap-2">
+          <div>
+            <label for="ob-fuel-type" class="block text-[11px] font-semibold text-slate-300 mb-1">ชนิดน้ำมัน</label>
+            <select id="ob-fuel-type" class="cockpit-input text-xs">
+              <option value="ดีเซล B7">ดีเซล</option>
+              <option value="เบนซิน 95">เบนซิน</option>
+              <option value="แก๊สโซฮอล์ E20">E20</option>
+              <option value="ไฮบริด">ไฮบริด</option>
+            </select>
+          </div>
+          <div>
+            <label for="ob-tank-liters" class="block text-[11px] font-semibold text-slate-300 mb-1">ความจุถัง (ลิตร)</label>
+            <input id="ob-tank-liters" type="number" inputmode="decimal" step="1" min="10" value="60" class="cockpit-input tabular-nums" />
+          </div>
+          <div>
+            <label for="ob-odo-ice" class="block text-[11px] font-semibold text-slate-300 mb-1">เลขไมล์ (กม.)</label>
+            <input id="ob-odo-ice" type="number" inputmode="decimal" step="1" min="0" value="0" class="cockpit-input tabular-nums" />
+          </div>
+        </div>
+
+        <!-- 5. Body Icon Picker (เก๋ง, SUV, กระบะ, ตู้) -->
+        <div>
+          <span class="block text-xs font-semibold text-slate-300 mb-1.5">5. เลือกรูปทรงรถและสีธีม</span>
+          <div id="ob-icon-picker" class="grid grid-cols-4 gap-2 mb-2.5">
+            <button type="button" class="ob-option-btn" data-ob-icon="sedan">
+              <span class="text-base">🚗</span>
+              <span>เก๋ง</span>
+            </button>
+            <button type="button" class="ob-option-btn active" data-ob-icon="suv">
+              <span class="text-base">🚙</span>
+              <span>SUV</span>
+            </button>
+            <button type="button" class="ob-option-btn" data-ob-icon="pickup">
+              <span class="text-base">🛻</span>
+              <span>กระบะ</span>
+            </button>
+            <button type="button" class="ob-option-btn" data-ob-icon="van">
+              <span class="text-base">🚐</span>
+              <span>ตู้</span>
+            </button>
+          </div>
+          <input type="hidden" id="ob-icon" value="suv" />
+
+          <div id="ob-theme-picker" class="grid grid-cols-4 gap-2">
+            <button type="button" class="ob-option-btn active" data-ob-theme="nevo">
+              <span class="theme-swatch" style="background: linear-gradient(135deg,#0B132B,#38BDF8);"></span>
+              <span>น้ำเงิน EV</span>
+            </button>
+            <button type="button" class="ob-option-btn" data-ob-theme="triton">
+              <span class="theme-swatch" style="background: linear-gradient(135deg,#09090B,#F59E0B);"></span>
+              <span>ดำทอง</span>
+            </button>
+            <button type="button" class="ob-option-btn" data-ob-theme="emerald">
+              <span class="theme-swatch" style="background: linear-gradient(135deg,#062019,#34D399);"></span>
+              <span>มรกต</span>
+            </button>
+            <button type="button" class="ob-option-btn" data-ob-theme="custom">
+              <span class="theme-swatch" style="background: linear-gradient(135deg,#0F172A,#A78BFA);"></span>
+              <span>ม่วงเข้ม</span>
+            </button>
+          </div>
+          <input type="hidden" id="ob-theme" value="nevo" />
+        </div>
+
+        <button type="submit" class="btn-primary w-full text-sm sm:text-base">
+          🚀 เริ่มต้นใช้งานสมุดพก
+        </button>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
+          <button id="btn-ob-import-backup" type="button" class="text-xs font-semibold text-sky-300 hover:underline min-h-[48px] px-1">
+            📂 นำเข้าไฟล์สำรองเดิม
+          </button>
+          <button id="btn-ob-restore-krukai" type="button" class="text-xs font-semibold text-slate-400 hover:text-amber-300 min-h-[48px] px-1">
+            🔄 ใช้ค่าเริ่มต้นรถครูไก่
+          </button>
+        </div>
       </form>
     </div>
   </div>

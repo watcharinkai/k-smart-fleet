@@ -87,6 +87,29 @@ body[data-theme="custom"] {
   --fab-shadow: 0 8px 24px rgba(139, 92, 246, 0.42);
 }
 
+/* Forest Emerald Theme (Community Nature Preset) */
+body[data-theme="emerald"] {
+  --bg-primary: #062019;
+  --bg-secondary: #0D3328;
+  --bg-surface: rgba(13, 51, 40, 0.88);
+  --bg-surface-solid: #0A2920;
+  --bg-elevated: rgba(16, 185, 129, 0.16);
+  --border-subtle: rgba(52, 211, 153, 0.22);
+  --border-accent: rgba(16, 185, 129, 0.55);
+
+  --accent-primary: #34D399;
+  --accent-primary-soft: rgba(52, 211, 153, 0.18);
+  --accent-secondary: #FBBF24;
+  --accent-secondary-soft: rgba(251, 191, 36, 0.16);
+  --accent-slate: #1F4E40;
+
+  --hero-gradient: radial-gradient(circle at top right, rgba(52, 211, 153, 0.24), transparent 55%),
+                   radial-gradient(circle at bottom left, rgba(251, 191, 36, 0.14), transparent 50%),
+                   linear-gradient(160deg, #062019 0%, #0D3328 100%);
+  --fab-gradient: linear-gradient(135deg, #34D399 0%, #10B981 100%);
+  --fab-shadow: 0 8px 24px rgba(16, 185, 129, 0.42);
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -492,7 +515,30 @@ body[data-theme="triton"] .bottom-nav {
 .modal-sheet form,
 .modal-sheet .grid,
 .modal-sheet .grid > *,
-.modal-sheet .flex > * {
+.modal-sheet .flex > /* Forest Emerald Theme (Community Nature Preset) */
+body[data-theme="emerald"] {
+  --bg-primary: #062019;
+  --bg-secondary: #0D3328;
+  --bg-surface: rgba(13, 51, 40, 0.88);
+  --bg-surface-solid: #0A2920;
+  --bg-elevated: rgba(16, 185, 129, 0.16);
+  --border-subtle: rgba(52, 211, 153, 0.22);
+  --border-accent: rgba(16, 185, 129, 0.55);
+
+  --accent-primary: #34D399;
+  --accent-primary-soft: rgba(52, 211, 153, 0.18);
+  --accent-secondary: #FBBF24;
+  --accent-secondary-soft: rgba(251, 191, 36, 0.16);
+  --accent-slate: #1F4E40;
+
+  --hero-gradient: radial-gradient(circle at top right, rgba(52, 211, 153, 0.24), transparent 55%),
+                   radial-gradient(circle at bottom left, rgba(251, 191, 36, 0.14), transparent 50%),
+                   linear-gradient(160deg, #062019 0%, #0D3328 100%);
+  --fab-gradient: linear-gradient(135deg, #34D399 0%, #10B981 100%);
+  --fab-shadow: 0 8px 24px rgba(16, 185, 129, 0.42);
+}
+
+* {
   min-width: 0;
   max-width: 100%;
 }
@@ -708,4 +754,38 @@ body[data-theme="triton"] .pulse-dot {
   border-color: #10B981 !important;
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28) !important;
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* v1.6.0 Onboarding Segmented Switch & Style Pickers */
+.ob-option-btn {
+  min-height: 52px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ob-option-btn.active {
+  background: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+  box-shadow: 0 0 0 1px var(--accent-primary);
+}
+
+.theme-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  display: inline-block;
 }

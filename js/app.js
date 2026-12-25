@@ -10,726 +10,23 @@
   const STORAGE_KEY = 'k_smart_fleet_state_v1';
   const Analytics = window.SmartFleetAnalytics;
   const Emergency = window.SmartFleetEmergency;
+  const Stations77 = window.SmartFleetStations77 || { STATIONS: [], PROVINCE_INDEX: [] };
 
   // =========================================================================
-  // 1. NATIONWIDE 6-REGION EV CHARGING NETWORK (CBTAT 5,000 KM CORRIDOR)
+  // 1. NATIONWIDE 77-PROVINCE EV CHARGING NETWORK (Loaded from js/stations77.js)
   // =========================================================================
   const RADAR_CENTER = [13.2, 100.5];
   const REGION_VIEWS = {
-    all: { center: [13.2, 100.5], zoom: 6, label: 'ทั้งประเทศ (6 ภูมิภาค)' },
-    south: { center: [10.2354, 99.0864], zoom: 8, label: '🌴 สายใต้ (ทล.4 / ทล.41)' },
-    north: { center: [17.5, 99.6], zoom: 7, label: '🏔️ สายเหนือ (ทล.1 / ทล.11)' },
-    isan: { center: [16.1, 102.8], zoom: 7, label: '🌾 สายอีสาน (ทล.2 มิตรภาพ)' },
-    east: { center: [12.85, 101.65], zoom: 8, label: '🌊 สายตะวันออก (ทล.3 / ทล.344)' },
-    'west-central': { center: [14.05, 99.95], zoom: 8, label: '⛰️ สายตะวันตก & ภาคกลาง' }
+    all: { center: [13.2, 100.5], zoom: 6, label: 'ทั้ง 77 จังหวัด (6 ภูมิภาค)' },
+    south: { center: [9.5, 99.4], zoom: 7, label: '🌴 สายใต้ (ทล.4 / ทล.41)' },
+    north: { center: [17.6, 99.6], zoom: 7, label: '🏔️ สายเหนือ (ทล.1 / ทล.11)' },
+    isan: { center: [16.3, 103.2], zoom: 7, label: '🌾 สายอีสาน (ทล.2 มิตรภาพ)' },
+    east: { center: [13.1, 101.7], zoom: 8, label: '🌊 สายตะวันออก (ทล.3 / ทล.344)' },
+    'west-central': { center: [14.0, 100.1], zoom: 8, label: '⛰️ สายตะวันตก & ภาคกลาง' }
   };
 
-  const RADAR_POINTS = [
-    // ---------- 1. 🌴 สายใต้ (Route 4 / 41) ----------
-    {
-      id: 'st-pluz-phetchaburi-down',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ เขาย้อย–เพชรบุรี (ขาล่อง)',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง ใต้',
-      powerKw: 180,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (180 kW)',
-      highway: 'ทล.4 อ.เขาย้อย จ.เพชรบุรี',
-      lat: 13.2358,
-      lng: 99.8264,
-      note: 'จุดชาร์จประตูสู่ภาคใต้ แวะเติมก่อนยิงยาวลงประจวบฯ–ชุมพร'
-    },
-    {
-      id: 'st-ultra-prachuap-up',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'Ultra Fast Hub บางสะพาน–ทับสะแก (ขาขึ้น)',
-      provider: 'PTT PluZ / EleXA',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น กทม.',
-      powerKw: 360,
-      chargerCount: 'ตู้ชาร์จ DC 3 ตู้ (6 หัวชาร์จ CCS2 Liquid-Cooled)',
-      powerSpec: 'กำลังไฟสูงสุด: 360 kW (รองรับ Q05 เต็มกำลัง 162 kW ใน 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
-      connectors: '3 ตู้ DC • 6× CCS2 (360 kW)',
-      highway: 'ทล.4 อ.บางสะพาน จ.ประจวบฯ',
-      lat: 11.2118,
-      lng: 99.4765,
-      note: 'สถานี 360 kW พิกัดยอดนิยมสายใต้ เติม เจ้าสีหมอก เต็มกำลัง 162 kW'
-    },
-    {
-      id: 'st-pluz-thasae-up',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ ท่าแซะ (ขาขึ้น กทม.)',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น กทม.',
-      powerKw: 120,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (120 kW)',
-      highway: 'ทล.4 กม.470 อ.ท่าแซะ จ.ชุมพร',
-      lat: 10.6652,
-      lng: 99.1721,
-      note: 'จุดชาร์จสำคัญก่อนขึ้นประจวบคีรีขันธ์'
-    },
-    {
-      id: 'st-elexa-pathomphon-up',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'EleXA แยกปฐมพร ชุมพร (ขาขึ้น กทม.)',
-      provider: 'EleXA EGAT',
-      providerBadgeBg: '#F59E0B',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น กทม.',
-      powerKw: 180,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไวเต็มกำลัง 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.90 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (180 kW Ultra Fast)',
-      highway: 'ทล.4 แยกปฐมพร เมืองชุมพร',
-      lat: 10.4912,
-      lng: 99.1194,
-      note: 'หัวจ่ายแรง 180 kW เหมาะกับ เจ้าสีหมอก ชาร์จ 30–80% ใน 15 นาที'
-    },
-    {
-      id: 'st-evolt-chumphon-down',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'Evolt ชุมพรเซ็นเตอร์ (ทล.4 ขาล่อง)',
-      provider: 'Evolt',
-      providerBadgeBg: '#10B981',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง ใต้',
-      powerKw: 160,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW – 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (120–160 kW)',
-      highway: 'ทล.4 อ.เมือง จ.ชุมพร',
-      lat: 10.4682,
-      lng: 99.1520,
-      note: 'สถานีความเร็วสูงเข้าถึงง่ายจากแยกปฐมพร จอดสะดวกมีหลังคา'
-    },
-    {
-      id: 'st-pluz-sawi-down',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ สวี (ขาล่อง)',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง ใต้',
-      powerKw: 120,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (120 kW)',
-      highway: 'ทล.41 กม.28 อ.สวี จ.ชุมพร',
-      lat: 10.2354,
-      lng: 99.0864,
-      note: 'จุดพักรถหลัก กาแฟ Amazon ห้องน้ำสะอาด ใกล้จุดศูนย์กลางชุมพร'
-    },
-    {
-      id: 'st-volta-sawi-up',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'PEA VOLTA สวี–ชุมพร (ขาขึ้น)',
-      provider: 'PEA VOLTA',
-      providerBadgeBg: '#A855F7',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น กทม.',
-      powerKw: 120,
-      chargerCount: 'ตู้ชาร์จ DC 1 ตู้ (2 หัวชาร์จ CCS2) + AC 1 หัว',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
-      connectors: '1 ตู้ DC • 2× CCS2 (120 kW) + AC',
-      highway: 'ทล.41 ฝั่งขาขึ้น กทม. อ.สวี',
-      lat: 10.2580,
-      lng: 99.0925,
-      note: 'ค่าไฟคุ้มค่า ช่วง Off-Peak เฉลี่ยประหยัดมาก'
-    },
-    {
-      id: 'st-pluz-langsuan-down',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ หลังสวน (ขาล่อง ใต้)',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง ใต้',
-      powerKw: 180,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (180 kW)',
-      highway: 'ทล.41 อ.หลังสวน จ.ชุมพร',
-      lat: 9.9458,
-      lng: 99.0785,
-      note: 'มีร้านอาหารและเซเว่นใหญ่ เติมเต็มไวใน 15 นาที'
-    },
-    {
-      id: 'st-ultra-surat-down',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'PEA VOLTA Ultra ไชยา–สุราษฎร์ฯ (ขาล่อง)',
-      provider: 'PEA VOLTA',
-      providerBadgeBg: '#A855F7',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง ใต้',
-      powerKw: 240,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 240 kW (รองรับ Q05 ชาร์จไวเต็มกำลัง 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (240 kW)',
-      highway: 'ทล.41 อ.ไชยา จ.สุราษฎร์ธานี',
-      lat: 9.3865,
-      lng: 99.1942,
-      note: 'จุดชาร์จความเร็วสูงก่อนเข้าตัวเมืองสุราษฎร์ธานี'
-    },
-    {
-      id: 'st-elexa-thungsong-down',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'EleXA ทุ่งสง นครศรีธรรมราช (ขาล่อง)',
-      provider: 'EleXA EGAT',
-      providerBadgeBg: '#F59E0B',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง ใต้',
-      powerKw: 180,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.90 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (180 kW)',
-      highway: 'ทล.41 อ.ทุ่งสง จ.นครศรีธรรมราช',
-      lat: 8.1636,
-      lng: 99.6805,
-      note: 'ชุมทางหลักภาคใต้ตอนล่าง เชื่อมตรัง–พัทลุง–สงขลา'
-    },
-    {
-      id: 'st-evolt-hatyai-down',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'charger',
-      name: 'Evolt หาดใหญ่ เซ็นทรัล (สงขลา)',
-      provider: 'Evolt',
-      providerBadgeBg: '#10B981',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง ใต้',
-      powerKw: 160,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW – 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (160 kW)',
-      highway: 'ทล.4 อ.หาดใหญ่ จ.สงขลา',
-      lat: 6.9917,
-      lng: 100.4847,
-      note: 'สถานีหลักปลายทางภาคใต้ตอนล่าง สิ่งอำนวยความสะดวกครบ'
-    },
-
-    // ---------- 2. 🏔️ สายเหนือ (Route 1 / 11) ----------
-    {
-      id: 'st-north-nakhonsawan',
-      region: 'north',
-      regionLabel: '🏔️ เหนือ',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ นครสวรรค์ (ขาขึ้นเหนือ)',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น เหนือ',
-      powerKw: 180,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (180 kW)',
-      highway: 'ทล.1 พหลโยธิน อ.เมือง จ.นครสวรรค์',
-      lat: 15.7047,
-      lng: 100.1372,
-      note: 'ประตูสู่ภาคเหนือ แวะเติมก่อนแยกขึ้นกำแพงเพชรหรือพิษณุโลก'
-    },
-    {
-      id: 'st-north-kamphaengphet',
-      region: 'north',
-      regionLabel: '🏔️ เหนือ',
-      kind: 'charger',
-      name: 'PEA VOLTA กำแพงเพชร (ทล.1)',
-      provider: 'PEA VOLTA',
-      providerBadgeBg: '#A855F7',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น เหนือ',
-      powerKw: 120,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (120 kW)',
-      highway: 'ทล.1 อ.เมือง จ.กำแพงเพชร',
-      lat: 16.4828,
-      lng: 99.5227,
-      note: 'จุดชาร์จมาตรฐานการไฟฟ้าฯ ริมถนนพหลโยธิน'
-    },
-    {
-      id: 'st-north-tak',
-      region: 'north',
-      regionLabel: '🏔️ เหนือ',
-      kind: 'charger',
-      name: 'EleXA ตาก–วังเจ้า (ขาขึ้น/ขาล่อง)',
-      provider: 'EleXA EGAT',
-      providerBadgeBg: '#F59E0B',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง กทม.',
-      powerKw: 160,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.90 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (160 kW)',
-      highway: 'ทล.1 อ.เมือง จ.ตาก',
-      lat: 16.8839,
-      lng: 99.1258,
-      note: 'จุดพักสำคัญก่อนขึ้นเขาลำปางหรือมุ่งหน้าแม่สอด'
-    },
-    {
-      id: 'st-north-lampang',
-      region: 'north',
-      regionLabel: '🏔️ เหนือ',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ ลำปาง (ทล.11)',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น เชียงใหม่',
-      powerKw: 180,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (180 kW)',
-      highway: 'ทล.11 ซุปเปอร์ไฮเวย์ อ.เมือง จ.ลำปาง',
-      lat: 18.2888,
-      lng: 99.4909,
-      note: 'เติมไฟให้พร้อมก่อนขึ้นดอยขุนตาลเข้าลำพูน–เชียงใหม่'
-    },
-    {
-      id: 'st-north-chiangmai',
-      region: 'north',
-      regionLabel: '🏔️ เหนือ',
-      kind: 'charger',
-      name: 'Evolt เชียงใหม่ ซุปเปอร์ไฮเวย์ (ทล.11)',
-      provider: 'Evolt',
-      providerBadgeBg: '#10B981',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น เหนือ',
-      powerKw: 160,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW – 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (160 kW)',
-      highway: 'ทล.11 แยกศาลเด็ก อ.เมือง จ.เชียงใหม่',
-      lat: 18.8065,
-      lng: 99.0185,
-      note: 'ศูนย์กลางชาร์จ EV เชียงใหม่ เดินทางต่อชุมชนแม่แตง–แม่ริมสะดวก'
-    },
-    {
-      id: 'st-north-chiangrai',
-      region: 'north',
-      regionLabel: '🏔️ เหนือ',
-      kind: 'charger',
-      name: 'PEA VOLTA เชียงราย (ทล.1)',
-      provider: 'PEA VOLTA',
-      providerBadgeBg: '#A855F7',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง กทม.',
-      powerKw: 120,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (120 kW)',
-      highway: 'ทล.1 พหลโยธิน อ.เมือง จ.เชียงราย',
-      lat: 19.9071,
-      lng: 99.8309,
-      note: 'สถานีหลักภาคเหนือตอนบน เชื่อมชุมชนท่องเที่ยวเชียงราย–พะเยา'
-    },
-
-    // ---------- 3. 🌾 สายอีสาน (Route 2 มิตรภาพ) ----------
-    {
-      id: 'st-isan-saraburi',
-      region: 'isan',
-      regionLabel: '🌾 อีสาน',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ สระบุรี–แก่งคอย (ทล.2)',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น อีสาน',
-      powerKw: 180,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (180 kW)',
-      highway: 'ทล.2 มิตรภาพ อ.แก่งคอย จ.สระบุรี',
-      lat: 14.5858,
-      lng: 100.9965,
-      note: 'จุดเติมไฟก่อนขึ้นมวกเหล็ก–ปากช่อง เข้าสู่ภาคอีสาน'
-    },
-    {
-      id: 'st-isan-korat',
-      region: 'isan',
-      regionLabel: '🌾 อีสาน',
-      kind: 'charger',
-      name: 'EleXA สีคิ้ว–โคราช (ทล.2 มิตรภาพ)',
-      provider: 'EleXA EGAT',
-      providerBadgeBg: '#F59E0B',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น อีสาน',
-      powerKw: 180,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.90 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (180 kW)',
-      highway: 'ทล.2 มิตรภาพ อ.เมือง จ.นครราชสีมา',
-      lat: 14.9799,
-      lng: 102.0977,
-      note: 'จุดชาร์จยุทธศาสตร์โคราช แยกไปขอนแก่นหรือบุรีรัมย์–อุบลฯ'
-    },
-    {
-      id: 'st-isan-khonkaen',
-      region: 'isan',
-      regionLabel: '🌾 อีสาน',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ ขอนแก่น (ทล.2)',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น อุดรฯ',
-      powerKw: 160,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW – 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (160 kW)',
-      highway: 'ทล.2 มิตรภาพ อ.เมือง จ.ขอนแก่น',
-      lat: 16.4419,
-      lng: 102.8360,
-      note: 'ศูนย์กลางอีสานตอนกลาง ลานจอดกว้าง ร้านอาหารครบ'
-    },
-    {
-      id: 'st-isan-udon',
-      region: 'isan',
-      regionLabel: '🌾 อีสาน',
-      kind: 'charger',
-      name: 'PEA VOLTA อุดรธานี (ทล.2)',
-      provider: 'PEA VOLTA',
-      providerBadgeBg: '#A855F7',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง กทม.',
-      powerKw: 120,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (120 kW)',
-      highway: 'ทล.2 มิตรภาพ อ.เมือง จ.อุดรธานี',
-      lat: 17.4138,
-      lng: 102.7872,
-      note: 'สถานีหลักอีสานตอนบน เชื่อมหนองคาย–เลย–สกลนคร'
-    },
-    {
-      id: 'st-isan-ubon',
-      region: 'isan',
-      regionLabel: '🌾 อีสาน',
-      kind: 'charger',
-      name: 'Evolt อุบลราชธานี เซ็นทรัล (ทล.24/231)',
-      provider: 'Evolt',
-      providerBadgeBg: '#10B981',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง กทม.',
-      powerKw: 160,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW – 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (160 kW)',
-      highway: 'ทล.231 วงแหวน อ.เมือง จ.อุบลราชธานี',
-      lat: 15.2448,
-      lng: 104.8473,
-      note: 'จุดชาร์จหลักอีสานใต้ เชื่อมศรีสะเกษ–โขงเจียม'
-    },
-
-    // ---------- 4. 🌊 สายตะวันออก (Route 3 / 344 / Motorway 7) ----------
-    {
-      id: 'st-east-chonburi',
-      region: 'east',
-      regionLabel: '🌊 ตะวันออก',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ จุดพักรถมอเตอร์เวย์ 7 ชลบุรี',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'downbound',
-      directionLabel: 'ขาออก ตะวันออก',
-      powerKw: 180,
-      chargerCount: 'ตู้ชาร์จ DC 3 ตู้ (6 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '3 ตู้ DC • 6× CCS2 (180 kW)',
-      highway: 'มอเตอร์เวย์ ทล.7 บางปะกง–ชลบุรี',
-      lat: 13.4576,
-      lng: 101.0315,
-      note: 'สถานีหลักสายตะวันออก หัวจ่ายเยอะรองรับช่วงวันหยุด'
-    },
-    {
-      id: 'st-east-rayong',
-      region: 'east',
-      regionLabel: '🌊 ตะวันออก',
-      kind: 'charger',
-      name: 'Evolt แกลง–ระยอง (ทล.344 / ทล.3)',
-      provider: 'Evolt',
-      providerBadgeBg: '#10B981',
-      direction: 'downbound',
-      directionLabel: 'ขาออก ตะวันออก',
-      powerKw: 160,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW – 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (160 kW)',
-      highway: 'ทล.344 บ้านบึง–แกลง จ.ระยอง',
-      lat: 12.7852,
-      lng: 101.6480,
-      note: 'เส้นทางลัดสู่อำเภอแกลงและชุมชนชายฝั่งระยอง'
-    },
-    {
-      id: 'st-east-chanthaburi',
-      region: 'east',
-      regionLabel: '🌊 ตะวันออก',
-      kind: 'charger',
-      name: 'EleXA จันทบุรี สุขุมวิท (ทล.3)',
-      provider: 'EleXA EGAT',
-      providerBadgeBg: '#F59E0B',
-      direction: 'upbound',
-      directionLabel: 'ขาเข้า กทม.',
-      powerKw: 120,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.90 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (120 kW)',
-      highway: 'ทล.3 สุขุมวิท อ.เมือง จ.จันทบุรี',
-      lat: 12.6114,
-      lng: 102.1039,
-      note: 'แวะชาร์จก่อนเยี่ยมชุมชนสวนผลไม้และริมน้ำจันทบูร'
-    },
-    {
-      id: 'st-east-trat',
-      region: 'east',
-      regionLabel: '🌊 ตะวันออก',
-      kind: 'charger',
-      name: 'PEA VOLTA ตราด (ทล.3 ก่อนลงท่าเรือ)',
-      provider: 'PEA VOLTA',
-      providerBadgeBg: '#A855F7',
-      direction: 'upbound',
-      directionLabel: 'ขาเข้า กทม.',
-      powerKw: 120,
-      chargerCount: 'ตู้ชาร์จ DC 1 ตู้ (2 หัวชาร์จ CCS2) + AC 1 หัว',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
-      connectors: '1 ตู้ DC • 2× CCS2 (120 kW) + AC',
-      highway: 'ทล.3 สุขุมวิท อ.เมือง จ.ตราด',
-      lat: 12.2428,
-      lng: 102.5175,
-      note: 'จุดชาร์จสำคัญสุดบูรพาก่อนข้ามเกาะช้าง–เกาะหมาก'
-    },
-
-    // ---------- 5. ⛰️ สายตะวันตก (Route 323 / 35) ----------
-    {
-      id: 'st-west-samutsongkhram',
-      region: 'west',
-      regionLabel: '⛰️ ตะวันตก',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ พระราม 2 สมุทรสงคราม (ทล.35)',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง ใต้/ตะวันตก',
-      powerKw: 160,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW – 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (160 kW)',
-      highway: 'ทล.35 พระราม 2 อ.เมือง จ.สมุทรสงคราม',
-      lat: 13.4126,
-      lng: 100.0026,
-      note: 'จุดพักรถใกล้อัมพวาและจุดเชื่อมลงภาคใต้'
-    },
-    {
-      id: 'st-west-ratchaburi',
-      region: 'west',
-      regionLabel: '⛰️ ตะวันตก',
-      kind: 'charger',
-      name: 'PEA VOLTA ราชบุรี เพชรเกษม (ทล.4)',
-      provider: 'PEA VOLTA',
-      providerBadgeBg: '#A855F7',
-      direction: 'upbound',
-      directionLabel: 'ขาเข้า กทม.',
-      powerKw: 120,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (120 kW)',
-      highway: 'ทล.4 เพชรเกษม อ.เมือง จ.ราชบุรี',
-      lat: 13.5283,
-      lng: 99.8134,
-      note: 'สะดวกสำหรับเส้นทางสวนผึ้งและเชื่อมเพชรบุรี–นครปฐม'
-    },
-    {
-      id: 'st-west-kanchanaburi',
-      region: 'west',
-      regionLabel: '⛰️ ตะวันตก',
-      kind: 'charger',
-      name: 'Evolt กาญจนบุรี (ทล.323 แสงชูโต)',
-      provider: 'Evolt',
-      providerBadgeBg: '#10B981',
-      direction: 'upbound',
-      directionLabel: 'ขาเข้า กทม.',
-      powerKw: 160,
-      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 120 kW – 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
-      connectors: '2 ตู้ DC • 4× CCS2 (160 kW)',
-      highway: 'ทล.323 แสงชูโต อ.เมือง จ.กาญจนบุรี',
-      lat: 14.0228,
-      lng: 99.5328,
-      note: 'จุดชาร์จหลักก่อนขึ้นไทรโยค–ทองผาภูมิ–สังขละบุรี'
-    },
-
-    // ---------- 6. 🏙️ ภาคกลาง / กทม. (National Interchanges) ----------
-    {
-      id: 'st-central-ayutthaya',
-      region: 'central',
-      regionLabel: '🏙️ กลาง/กทม.',
-      kind: 'charger',
-      name: 'PTT EV Station PluZ บางปะอิน–อยุธยา (ทล.32 สายเอเชีย)',
-      provider: 'PTT EV Station PluZ',
-      providerBadgeBg: '#0EA5E9',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น เหนือ/อีสาน',
-      powerKw: 180,
-      chargerCount: 'ตู้ชาร์จ DC 3 ตู้ (6 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      connectors: '3 ตู้ DC • 6× CCS2 (180 kW)',
-      highway: 'ทล.32 สายเอเชีย อ.บางปะอิน จ.พระนครศรีอยุธยา',
-      lat: 14.2286,
-      lng: 100.6122,
-      note: 'ชุมทางเชื่อมเหนือ–อีสาน–วงแหวนตะวันตก มีหัวชาร์จจำนวนมาก'
-    },
-    {
-      id: 'st-central-bkk-hub',
-      region: 'central',
-      regionLabel: '🏙️ กลาง/กทม.',
-      kind: 'charger',
-      name: 'RÊVERSharger / Evolt วงแหวนรังสิต–กทม.',
-      provider: 'RÊVERSharger',
-      providerBadgeBg: '#38BDF8',
-      direction: 'downbound',
-      directionLabel: 'จุดเชื่อมต่อ กทม.',
-      powerKw: 240,
-      chargerCount: 'ตู้ชาร์จ DC 3 ตู้ (6 หัวชาร์จ CCS2)',
-      powerSpec: 'กำลังไฟสูงสุด: 160 kW – 240 kW (รองรับ Q05 เต็มกำลัง 15 นาที)',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
-      connectors: '3 ตู้ DC • 6× CCS2 (240 kW)',
-      highway: 'ทล.9 วงแหวนรอบนอก กทม. / รังสิต',
-      lat: 13.9892,
-      lng: 100.6177,
-      note: 'จุดตั้งต้นและจุดเปลี่ยนถ่ายเส้นทางสู่ทุกภูมิภาคทั่วไทย'
-    },
-
-    // ---------- 📸 Speed Camera Warnings (Key Corridors) ----------
-    {
-      id: 'cam-thasae-4',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'camera',
-      name: '📸 กล้องตรวจจับความเร็ว ทล.4 ท่าแซะ',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น–ขาล่อง',
-      speedLimit: 90,
-      highway: 'ทล.4 ช่วง กม.468–475 อ.ท่าแซะ จ.ชุมพร',
-      lat: 10.6920,
-      lng: 99.1850,
-      note: 'จำกัดความเร็ว 90 กม./ชม. ช่วงทางตรงก่อนแยกปฐมพร ระวังใบสั่งออนไลน์'
-    },
-    {
-      id: 'cam-sawi-41',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'camera',
-      name: '📸 กล้องตรวจจับความเร็ว ทล.41 สวี',
-      direction: 'downbound',
-      directionLabel: 'ขาล่อง ใต้',
-      speedLimit: 90,
-      highway: 'ทล.41 ช่วง กม.22–30 อ.สวี จ.ชุมพร',
-      lat: 10.2890,
-      lng: 99.0990,
-      note: 'จุดตรวจจับความเร็วอัตโนมัติ (EV เร่งเงียบ โปรดตั้ง Cruise Control 90)'
-    },
-    {
-      id: 'cam-langsuan-41',
-      region: 'south',
-      regionLabel: '🌴 ใต้',
-      kind: 'camera',
-      name: '📸 กล้องตรวจจับความเร็ว ทล.41 หลังสวน',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น–ขาล่อง',
-      speedLimit: 90,
-      highway: 'ทล.41 ช่วง กม.64 แยกหลังสวน จ.ชุมพร',
-      lat: 9.9720,
-      lng: 99.0810,
-      note: 'เขตชุมชนและจุดกลับรถ โปรดชะลอความเร็วไม่เกิน 90 กม./ชม.'
-    },
-    {
-      id: 'cam-north-asian32',
-      region: 'north',
-      regionLabel: '🏔️ เหนือ',
-      kind: 'camera',
-      name: '📸 กล้องตรวจจับความเร็ว ทล.32 ชัยนาท–นครสวรรค์',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น–ขาล่อง',
-      speedLimit: 110,
-      highway: 'ทล.32 สายเอเชีย ช่วงอ่างทอง–นครสวรรค์',
-      lat: 15.2200,
-      lng: 100.1950,
-      note: 'ถนนทางตรงยาว ระวังความเร็วเกินกำหนด 110 กม./ชม.'
-    },
-    {
-      id: 'cam-isan-lamtakhong',
-      region: 'isan',
-      regionLabel: '🌾 อีสาน',
-      kind: 'camera',
-      name: '📸 กล้องตรวจจับความเร็ว ทล.2 ลำตะคอง–สีคิ้ว',
-      direction: 'upbound',
-      directionLabel: 'ขาขึ้น–ขาล่อง',
-      speedLimit: 90,
-      highway: 'ทล.2 มิตรภาพ ช่วงลำตะคอง จ.นครราชสีมา',
-      lat: 14.8120,
-      lng: 101.5680,
-      note: 'ช่วงทางโค้งริมเขื่อน โปรดรักษาความเร็วไม่เกิน 90 กม./ชม.'
-    }
-  ];
-
+  const RADAR_POINTS = Stations77.STATIONS;
+  const PROVINCE_INDEX = Stations77.PROVINCE_INDEX;
   // =========================================================================
   // 2. EMBEDDED DEFAULT SEED (Mirrors data/backup-template.json for 100% offline/file://)
   // =========================================================================
@@ -1028,11 +325,15 @@
   let currentGarageSubtab = 'checklist';
   let currentMapFilter = 'all';
   let currentMapRegion = 'all';
+  let currentProvinceFilter = '';
 
-  // Leaflet Runtime
+  // Leaflet Runtime + Tap-to-Find Radius Search State (v1.8.0)
   let leafletMap = null;
   let markersLayer = null;
   let userLocationMarker = null;
+  let tapSearchLayer = null;
+  let activeTapSearch = null; // { lat, lng, radiusKm, overpassStations: [] }
+  let currentSearchRadiusKm = 10;
 
   // 15-Min DC Charge Timer Runtime
   let timerTotalSec = 15 * 60;
@@ -1714,15 +1015,44 @@
   }
 
   // =========================================================================
-  // 7. TAB 2: NATIONWIDE 6-REGION EV CHARGING CORRIDOR MAP & 15-MIN DC TIMER
+  // 7. TAB 2: NATIONWIDE 77-PROVINCE MAP, TAP-TO-FIND RADIUS & 15-MIN DC TIMER
   // =========================================================================
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
   function getFilteredRadarPoints() {
+    // When Tap-to-Find Radius Search is active, filter & sort by distance around tapped point
+    if (activeTapSearch) {
+      const { lat, lng, radiusKm, overpassStations } = activeTapSearch;
+      const combined = [...RADAR_POINTS.filter((p) => p.kind === 'charger'), ...(overpassStations || [])];
+      const withDist = combined
+        .map((p) => ({ ...p, distanceKm: haversineKm(lat, lng, p.lat, p.lng) }))
+        .sort((a, b) => a.distanceKm - b.distanceKm);
+      const within = withDist.filter((p) => p.distanceKm <= radiusKm);
+      return within.length > 0 ? within : withDist.slice(0, 3);
+    }
+
     return RADAR_POINTS.filter((p) => {
-      // 1. Region filter
+      // 0. Province quick-search filter
+      if (currentProvinceFilter) {
+        const q = currentProvinceFilter.toLowerCase();
+        const hay = `${p.province || ''} ${p.district || ''} ${p.name || ''} ${p.highway || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      // 1. Region filter (supports corridors array so Phetchaburi/Prachuap appear in both South & West)
       if (currentMapRegion !== 'all') {
+        const corridors = Array.isArray(p.corridors) ? p.corridors : [p.region];
         if (currentMapRegion === 'west-central') {
-          if (p.region !== 'west' && p.region !== 'central') return false;
-        } else if (p.region !== currentMapRegion) {
+          if (!corridors.includes('west') && !corridors.includes('central')) return false;
+        } else if (!corridors.includes(currentMapRegion)) {
           return false;
         }
       }
@@ -1734,6 +1064,160 @@
       if (currentMapFilter === 'camera') return p.kind === 'camera';
       return true;
     });
+  }
+
+  function clearTapRadiusSearch(silent = false) {
+    activeTapSearch = null;
+    if (tapSearchLayer) tapSearchLayer.clearLayers();
+    document.getElementById('map-radius-bar')?.classList.add('hidden');
+    if (!silent) renderRadarPoints();
+  }
+
+  function updateRadiusChoiceButtons() {
+    document.querySelectorAll('.radius-choice-btn').forEach((btn) => {
+      const km = Number(btn.dataset.radiusKm);
+      const isActive = km === currentSearchRadiusKm;
+      btn.classList.toggle('btn-primary', isActive);
+      btn.classList.toggle('btn-secondary', !isActive);
+    });
+  }
+
+  async function queryOverpassChargers(lat, lng, radiusKm) {
+    if (!navigator.onLine) return { ok: false, items: [] };
+    const radiusMeters = Math.round(radiusKm * 1000);
+    const query = `[out:json][timeout:6];node["amenity"="charging_station"](around:${radiusMeters},${lat.toFixed(5)},${lng.toFixed(5)});out body 20;`;
+    const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) return { ok: false, items: [] };
+      const data = await res.json();
+      const elements = Array.isArray(data?.elements) ? data.elements : [];
+      const items = elements
+        .filter((el) => typeof el.lat === 'number' && typeof el.lon === 'number')
+        .map((el) => {
+          const tags = el.tags || {};
+          const op = tags.operator || tags.brand || 'OSM EV Charger';
+          const name = tags.name || `${op} (จุดชาร์จใกล้เคียง)`;
+          return {
+            id: `osm-${el.id}`,
+            region: 'osm',
+            regionLabel: '🌐 OSM สด',
+            province: tags['addr:province'] || '',
+            district: tags['addr:district'] || '',
+            kind: 'charger',
+            isOverpass: true,
+            name,
+            provider: op,
+            providerBadgeBg: '#10B981',
+            direction: 'upbound',
+            directionLabel: 'พบจากแผนที่สด',
+            powerKw: parseInt(tags['socket:type2_combo:output'] || tags.maxpower || '120', 10) || 120,
+            chargerCount: `ความจุ: ${tags.capacity || '1–2'} ช่องชาร์จ (${tags['socket:type2_combo'] ? 'CCS2' : 'EV Socket'})`,
+            powerSpec: tags['socket:type2_combo:output']
+              ? `กำลังไฟ: ${tags['socket:type2_combo:output']}`
+              : 'จุดชาร์จ EV บน OpenStreetMap (ตรวจสอบหัวชาร์จก่อนเข้า)',
+            pricing: 'อัตราค่าบริการตามผู้ให้บริการหน้าตู้',
+            highway: tags['addr:street'] || `พิกัด ${el.lat.toFixed(4)}, ${el.lon.toFixed(4)}`,
+            lat: el.lat,
+            lng: el.lon,
+            note: 'ข้อมูลค้นหาสดผ่าน Overpass API (OpenStreetMap)'
+          };
+        });
+      return { ok: true, items };
+    } catch (_) {
+      return { ok: false, items: [] };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function renderTapSearchOverlay(statusNote = '') {
+    if (!activeTapSearch || !leafletMap || !tapSearchLayer || typeof window.L === 'undefined') return;
+    tapSearchLayer.clearLayers();
+
+    const { lat, lng, radiusKm, overpassStations } = activeTapSearch;
+    const gmapsNearbyUrl = `https://www.google.com/maps/search/EV+charging+station/@${lat.toFixed(5)},${lng.toFixed(5)},13z`;
+
+    // Glowing radius circle
+    window.L.circle([lat, lng], {
+      radius: radiusKm * 1000,
+      color: '#38BDF8',
+      fillColor: '#38BDF8',
+      fillOpacity: 0.14,
+      weight: 2,
+      dashArray: '6 5'
+    }).addTo(tapSearchLayer);
+
+    // Count chargers inside radius
+    const allBuiltIn = RADAR_POINTS.filter((p) => p.kind === 'charger');
+    const inRadiusBuiltIn = allBuiltIn.filter((p) => haversineKm(lat, lng, p.lat, p.lng) <= radiusKm).length;
+    const osmCount = (overpassStations || []).length;
+    const totalFound = inRadiusBuiltIn + osmCount;
+
+    const pinIcon = window.L.divIcon({
+      className: '',
+      html: `<div class="custom-map-pin" style="width:36px;height:36px;background:linear-gradient(135deg,#F59E0B,#EF4444);color:#FFF;font-size:18px;">📍</div>`,
+      iconSize: [36, 36],
+      iconAnchor: [18, 18]
+    });
+
+    const popupHtml = `
+      <div style="min-width:235px;max-width:275px;font-family:'Prompt',sans-serif;line-height:1.45;">
+        <div style="font-weight:800;font-size:13px;color:#38BDF8;margin-bottom:4px;">📍 ค้นหาจุดชาร์จรัศมี ${radiusKm} กม.</div>
+        <div style="font-size:11px;color:#CBD5E1;margin-bottom:4px;">พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
+        <div style="font-size:11px;color:#34D399;font-weight:700;margin-bottom:8px;">
+          ${totalFound > 0 ? `พบจุดชาร์จในรัศมี ${totalFound} แห่ง` : 'ไม่พบในรัศมี — แสดง 3 สถานีหลักที่ใกล้ที่สุดด้านล่าง'}
+          ${statusNote ? `<div style="color:#94A3B8;font-weight:500;margin-top:2px;">${escapeHtml(statusNote)}</div>` : ''}
+        </div>
+        <a href="${gmapsNearbyUrl}" target="_blank" rel="noopener noreferrer"
+           style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;background:linear-gradient(135deg,#10B981,#38BDF8);color:#06101F;font-weight:800;padding:8px 10px;border-radius:10px;text-decoration:none;font-size:12px;">
+          🔍 ค้นหาจุดชาร์จรอบจุดนี้ใน Google Maps
+        </a>
+      </div>
+    `;
+
+    const pin = window.L.marker([lat, lng], { icon: pinIcon }).bindPopup(popupHtml, { maxWidth: 290 }).addTo(tapSearchLayer);
+    pin.openPopup();
+
+    // Update status bar
+    const bar = document.getElementById('map-radius-bar');
+    const titleEl = document.getElementById('map-radius-title');
+    const subEl = document.getElementById('map-radius-subtitle');
+    if (bar) bar.classList.remove('hidden');
+    if (titleEl) titleEl.textContent = `📍 ค้นหารอบพิกัด ${lat.toFixed(3)}, ${lng.toFixed(3)} (รัศมี ${radiusKm} กม.)`;
+    if (subEl) {
+      subEl.textContent =
+        totalFound > 0
+          ? `พบ ${totalFound} จุดชาร์จในรัศมี ${radiusKm} กม. ${statusNote}`
+          : `ไม่พบในรัศมี ${radiusKm} กม. — แสดง 3 สถานีหลักใกล้ที่สุดจากฐานข้อมูล 77 จังหวัด`;
+    }
+    updateRadiusChoiceButtons();
+  }
+
+  async function handleMapTapSearch(lat, lng, radiusKm = currentSearchRadiusKm) {
+    currentSearchRadiusKm = radiusKm;
+    activeTapSearch = { lat, lng, radiusKm, overpassStations: [] };
+    renderTapSearchOverlay('กำลังค้นหาจุดชาร์จเพิ่มเติมจาก OpenStreetMap...');
+    renderRadarPoints();
+
+    if (leafletMap) {
+      leafletMap.flyTo([lat, lng], radiusKm <= 5 ? 12 : 11, { duration: 0.5 });
+    }
+
+    const live = await queryOverpassChargers(lat, lng, radiusKm);
+    // Ensure user hasn't cleared or tapped elsewhere while awaiting
+    if (!activeTapSearch || activeTapSearch.lat !== lat || activeTapSearch.lng !== lng) return;
+
+    if (live.ok && live.items.length > 0) {
+      activeTapSearch.overpassStations = live.items;
+      renderTapSearchOverlay(`(รวมข้อมูลสด OSM +${live.items.length} จุด)`);
+    } else {
+      renderTapSearchOverlay('(ใช้ฐานข้อมูล 77 จังหวัดในเครื่อง)');
+    }
+    renderRadarPoints();
   }
 
   function initOrRefreshMap() {
@@ -1754,6 +1238,12 @@
           attribution: '&copy; OpenStreetMap contributors'
         }).addTo(leafletMap);
         markersLayer = window.L.layerGroup().addTo(leafletMap);
+        tapSearchLayer = window.L.layerGroup().addTo(leafletMap);
+
+        // v1.8.0 Tap anywhere on map to find nearby EV chargers
+        leafletMap.on('click', (e) => {
+          handleMapTapSearch(e.latlng.lat, e.latlng.lng, currentSearchRadiusKm);
+        });
       }
       setTimeout(() => {
         leafletMap.invalidateSize();
@@ -1842,12 +1332,16 @@
       .map((p) => {
         const isCam = p.kind === 'camera';
         const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+        const distPill =
+          typeof p.distanceKm === 'number'
+            ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 tabular-nums">📏 ${p.distanceKm.toFixed(1)} กม.</span>`
+            : '';
         const regionPill = p.regionLabel
           ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-slate-200 border border-white/15">${escapeHtml(p.regionLabel)}</span>`
           : '';
         const badgeHtml = isCam
-          ? `${regionPill}<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40">📸 จำกัด ${p.speedLimit} กม./ชม.</span>`
-          : `${regionPill}<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#38BDF8'};">${escapeHtml(p.provider || 'DC Charge')}</span>
+          ? `${regionPill}${distPill}<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40">📸 จำกัด ${p.speedLimit} กม./ชม.</span>`
+          : `${regionPill}${distPill}<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#38BDF8'};">${escapeHtml(p.provider || 'DC Charge')}</span>
              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                p.direction === 'upbound'
                  ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
@@ -3493,11 +2987,11 @@
   }
 
   // =========================================================================
-  // 12C. v1.7.0 PRIVACY-FIRST TELEMETRY & SECRET MASTER ADMIN PORTAL
+  // 12C. v1.8.0 PRIVACY-FIRST TELEMETRY & SECRET MASTER ADMIN PORTAL
   // =========================================================================
   const TELEMETRY_KEY = 'k_smart_fleet_telemetry_v1';
   const DEVICE_ID_KEY = 'k_smart_fleet_device_id_v1';
-  const MASTER_ADMIN_PIN = '0969';
+  const MASTER_ADMIN_PIN = '8855';
   const DEFAULT_COUNTER_ENDPOINT = 'https://api.counterapi.dev/v1/k-smart-fleet-cbt/installs';
 
   let logoTapTimestamps = [];
@@ -3872,9 +3366,102 @@
       restoreKruKaiDefaultFleet(true);
     });
 
-    // Map Region Pills (6 CBTAT Regions)
+    // v1.8.0 Province Quick-Search Bar (All 77 Provinces + Districts)
+    const provInput = document.getElementById('map-province-search');
+    const provResults = document.getElementById('map-province-results');
+    const provClearBtn = document.getElementById('btn-clear-province-search');
+
+    const renderProvinceSuggestions = (rawQuery) => {
+      if (!provResults) return;
+      const q = (rawQuery || '').trim().toLowerCase();
+      provClearBtn?.classList.toggle('hidden', !q);
+      if (!q) {
+        provResults.classList.add('hidden');
+        provResults.innerHTML = '';
+        currentProvinceFilter = '';
+        renderRadarPoints();
+        return;
+      }
+
+      const matches = PROVINCE_INDEX.filter(
+        (p) =>
+          p.province.toLowerCase().includes(q) ||
+          p.districts.some((d) => d.toLowerCase().includes(q))
+      ).slice(0, 10);
+
+      if (matches.length === 0) {
+        provResults.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-400">ไม่พบจังหวัดหรืออำเภอ "${escapeHtml(rawQuery)}"</div>`;
+      } else {
+        provResults.innerHTML = matches
+          .map(
+            (m) => `
+          <button type="button" class="w-full text-left px-3.5 py-2.5 min-h-[48px] hover:bg-sky-500/15 flex items-center justify-between gap-2 text-xs"
+            data-pick-province="${escapeHtml(m.province)}" data-pick-lat="${m.lat}" data-pick-lng="${m.lng}">
+            <div>
+              <span class="font-extrabold text-slate-100">${escapeHtml(m.province)}</span>
+              <span class="text-slate-400 ml-1">(${escapeHtml(m.districts.slice(0, 2).join(', '))})</span>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-sky-300 shrink-0">${escapeHtml(m.regionLabel)} • ${m.count} จุด</span>
+          </button>
+        `
+          )
+          .join('');
+      }
+      provResults.classList.remove('hidden');
+
+      provResults.querySelectorAll('[data-pick-province]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const prov = btn.dataset.pickProvince;
+          const lat = Number(btn.dataset.pickLat);
+          const lng = Number(btn.dataset.pickLng);
+          if (provInput) provInput.value = prov;
+          provResults.classList.add('hidden');
+          clearTapRadiusSearch(true);
+          currentProvinceFilter = prov;
+          currentMapRegion = 'all';
+          document.querySelectorAll('#map-region-chips .filter-chip').forEach((c) => {
+            c.classList.toggle('active', c.dataset.region === 'all');
+          });
+          renderRadarPoints();
+          if (leafletMap) {
+            leafletMap.flyTo([lat, lng], 11, { duration: 0.65 });
+          }
+          showToast(`แสดงจุดชาร์จ EV ในจังหวัด${prov}`, 'info');
+        });
+      });
+    };
+
+    provInput?.addEventListener('input', (e) => renderProvinceSuggestions(e.target.value));
+    provClearBtn?.addEventListener('click', () => {
+      if (provInput) provInput.value = '';
+      currentProvinceFilter = '';
+      provResults?.classList.add('hidden');
+      provClearBtn.classList.add('hidden');
+      clearTapRadiusSearch(true);
+      renderRadarPoints();
+    });
+
+    // Tap-to-Find Radius Toggle Buttons (5 km / 10 km) & Clear
+    document.querySelectorAll('.radius-choice-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const km = Number(btn.dataset.radiusKm) || 10;
+        currentSearchRadiusKm = km;
+        updateRadiusChoiceButtons();
+        if (activeTapSearch) {
+          handleMapTapSearch(activeTapSearch.lat, activeTapSearch.lng, km);
+        }
+      });
+    });
+    document.getElementById('btn-clear-radius')?.addEventListener('click', () => clearTapRadiusSearch(false));
+
+    // Map Region Pills (6 CBTAT Regions across 77 Provinces)
     document.querySelectorAll('#map-region-chips .filter-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
+        clearTapRadiusSearch(true);
+        currentProvinceFilter = '';
+        if (provInput) provInput.value = '';
+        provClearBtn?.classList.add('hidden');
+        provResults?.classList.add('hidden');
         currentMapRegion = chip.dataset.region || 'all';
         document.querySelectorAll('#map-region-chips .filter-chip').forEach((c) => {
           c.classList.toggle('active', c === chip);

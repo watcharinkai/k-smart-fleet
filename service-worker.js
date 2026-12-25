@@ -1,4 +1,4 @@
-const CACHE_NAME = 'k-smart-fleet-v1.7.0';
+const CACHE_NAME = 'k-smart-fleet-v1.8.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const STATIC_ASSETS = [
   './css/style.css',
   './js/analytics.js',
   './js/emergency.js',
+  './js/stations77.js',
   './js/app.js',
   './data/backup-template.json',
   './icons/icon-192.svg',

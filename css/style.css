@@ -790,3 +790,25 @@ body[data-theme="triton"] .pulse-dot {
   border: 2px solid rgba(255, 255, 255, 0.35);
   display: inline-block;
 }
+
+/* v1.8.2 Gentle 90-Day Community Support Bottom Ribbon */
+.donation-ribbon {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 850;
+  width: calc(100% - 24px);
+  max-width: 520px;
+  animation: fadeSlideIn 0.3s ease;
+}
+
+.donation-ribbon-card {
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 18px;
+  padding: 12px 14px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}

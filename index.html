@@ -44,6 +44,26 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" aria-live="polite"></div>
 
+  <!-- v1.8.2 Polite 90-Day Community Support Ribbon (Hidden by default) -->
+  <aside id="donation-gentle-ribbon" class="donation-ribbon hidden" role="region" aria-label="เชิญชวนร่วมสนับสนุนระบบ">
+    <div class="donation-ribbon-card space-y-2.5">
+      <p class="text-xs sm:text-[13px] text-slate-100 leading-relaxed font-medium">
+        ☕ K Smart Fleet ร่วมเดินทางกับท่านมาครบ 90 วันแล้ว หากระบบนี้มีประโยชน์ต่อท่าน สามารถร่วมสนับสนุนค่าน้ำชาพัฒนาระบบได้ครับ
+      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-ribbon-donate" type="button" class="btn-primary text-xs px-3.5 rounded-full flex-1 sm:flex-none whitespace-nowrap">
+          💙 สนับสนุน
+        </button>
+        <button id="btn-ribbon-snooze" type="button" class="btn-secondary text-[11px] sm:text-xs px-3 rounded-full whitespace-nowrap">
+          ไว้คราวหน้า (เตือนอีก 90 วัน)
+        </button>
+        <button id="btn-ribbon-optout" type="button" class="text-[11px] font-semibold text-slate-400 hover:text-slate-200 px-2 min-h-[48px] whitespace-nowrap">
+          ✕ ไม่ต้องเตือนอีก
+        </button>
+      </div>
+    </div>
+  </aside>
+
   <!-- Top App Header -->
   <header class="sticky top-0 z-50 backdrop-blur-lg bg-slate-950/75 border-b border-white/10">
     <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">

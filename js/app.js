@@ -3712,6 +3712,27 @@
     document.getElementById('btn-copy-promptpay')?.addEventListener('click', copyPromptPayNumber);
     document.getElementById('btn-save-qr-image')?.addEventListener('click', savePromptPayQrImage);
 
+    // v1.8.2 Gentle 90-Day Donation Ribbon Actions
+    document.getElementById('btn-ribbon-donate')?.addEventListener('click', () => {
+      markDonationPromptTimestamp();
+      hideDonationRibbon();
+      openModal('modal-donation');
+      renderPromptPayQrCard();
+    });
+    document.getElementById('btn-ribbon-snooze')?.addEventListener('click', () => {
+      markDonationPromptTimestamp();
+      hideDonationRibbon();
+      showToast('รับทราบครับ จะไม่รบกวนและจะแจ้งเตือนอีกครั้งในอีก 90 วัน', 'info');
+    });
+    document.getElementById('btn-ribbon-optout')?.addEventListener('click', () => {
+      try {
+        window.localStorage.setItem(DONATION_KEYS.OPT_OUT, 'true');
+        window.localStorage.setItem(DONATION_KEYS.LAST_PROMPT, String(Date.now()));
+      } catch (_) {}
+      hideDonationRibbon();
+      showToast('ปิดการแจ้งเตือนแล้ว สามารถเข้าดูได้ตลอดเวลาในหน้า "ข้อมูลรถ" ครับ', 'info');
+    });
+
     // Online / Offline Status Indicator
     const syncNetworkBadge = () => {
       const txt = document.getElementById('network-pill-text');
@@ -3923,6 +3944,107 @@
 
   window.SmartFleetPromptPay = { buildPromptPayPayload, crc16CcittFalse };
 
+  // =========================================================================
+  // 13C. v1.8.2 GENTLE 90-DAY FREQUENCY & DISMISSAL LOGIC
+  // =========================================================================
+  const DONATION_KEYS = {
+    FIRST_INSTALLED: 'k_first_installed_date',
+    LAST_PROMPT: 'k_last_donation_prompt_date',
+    OPT_OUT: 'k_donation_opt_out'
+  };
+  const DONATION_INTERVAL_DAYS = 90;
+  const DONATION_MIN_ENTRIES = 5;
+
+  function parseStoredTimestamp(raw) {
+    if (!raw) return null;
+    const asNum = Number(raw);
+    if (Number.isFinite(asNum) && asNum > 1000000000000) return asNum;
+    const parsed = Date.parse(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  function ensureFirstInstalledTimestamp(nowMs = Date.now()) {
+    try {
+      const existing = window.localStorage.getItem(DONATION_KEYS.FIRST_INSTALLED);
+      if (!existing) {
+        window.localStorage.setItem(DONATION_KEYS.FIRST_INSTALLED, String(nowMs));
+        return nowMs;
+      }
+      return parseStoredTimestamp(existing) || nowMs;
+    } catch (_) {
+      return nowMs;
+    }
+  }
+
+  function markDonationPromptTimestamp(nowMs = Date.now()) {
+    try {
+      window.localStorage.setItem(DONATION_KEYS.LAST_PROMPT, String(nowMs));
+    } catch (_) {}
+  }
+
+  function countGenuineUsageEntries(appState = state) {
+    const logCount = Array.isArray(appState?.logs) ? appState.logs.length : 0;
+    const activeTrips = Array.isArray(appState?.trips)
+      ? appState.trips.filter((t) => (Number(t.completedKm) || 0) > 0).length
+      : 0;
+    return logCount + activeTrips;
+  }
+
+  function shouldShowDonationRibbon(nowMs = Date.now(), appState = state) {
+    if (isFirstRunNeedsOnboarding) return false;
+    if (!appState || !Array.isArray(appState.vehicles) || appState.vehicles.length === 0) return false;
+
+    try {
+      // Condition 4: Opt-out must NOT be true
+      const optOut = window.localStorage.getItem(DONATION_KEYS.OPT_OUT);
+      if (optOut === 'true' || optOut === '1') return false;
+
+      // Condition 1: >= 90 days since first installation
+      const firstTs = ensureFirstInstalledTimestamp(nowMs);
+      const msPerDay = 1000 * 60 * 60 * 24;
+      const daysInstalled = (nowMs - firstTs) / msPerDay;
+      if (daysInstalled < DONATION_INTERVAL_DAYS) return false;
+
+      // Condition 2: At least 5 logged trips or charging/fuel entries
+      if (countGenuineUsageEntries(appState) < DONATION_MIN_ENTRIES) return false;
+
+      // Condition 3: >= 90 days since last prompt/dismissal (if ever shown)
+      const lastRaw = window.localStorage.getItem(DONATION_KEYS.LAST_PROMPT);
+      if (lastRaw) {
+        const lastTs = parseStoredTimestamp(lastRaw);
+        if (lastTs !== null && (nowMs - lastTs) / msPerDay < DONATION_INTERVAL_DAYS) {
+          return false;
+        }
+      }
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function hideDonationRibbon() {
+    document.getElementById('donation-gentle-ribbon')?.classList.add('hidden');
+  }
+
+  function evaluateAndRenderDonationRibbon() {
+    const ribbon = document.getElementById('donation-gentle-ribbon');
+    if (!ribbon) return;
+    if (shouldShowDonationRibbon()) {
+      ribbon.classList.remove('hidden');
+    } else {
+      ribbon.classList.add('hidden');
+    }
+  }
+
+  window.SmartFleetDonationPrompt = {
+    DONATION_KEYS,
+    ensureFirstInstalledTimestamp,
+    countGenuineUsageEntries,
+    shouldShowDonationRibbon,
+    evaluateAndRenderDonationRibbon
+  };
+
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
       navigator.serviceWorker.register('./service-worker.js', { scope: './' }).catch((err) => {
@@ -3935,12 +4057,15 @@
   // 14. APP INIT
   // =========================================================================
   async function boot() {
+    ensureFirstInstalledTimestamp();
     await loadInitialState();
     bindEvents();
     updateTimerDisplay();
     renderAll();
     if (isFirstRunNeedsOnboarding) {
       openModal('modal-onboarding');
+    } else {
+      evaluateAndRenderDonationRibbon();
     }
     registerServiceWorker();
   }

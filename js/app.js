@@ -1429,6 +1429,11 @@
     document.getElementById('ql-ismissed').checked = false;
     document.getElementById('ql-note').value = '';
 
+    // Reset v1.5.0 OCR status banner & auto-fill highlights
+    resetOcrStatusUi();
+    const modalSheet = document.querySelector('#modal-quicklog .modal-sheet');
+    if (modalSheet) modalSheet.scrollTop = 0;
+
     // Populate Trip Dropdown
     const tripSel = document.getElementById('ql-trip');
     tripSel.innerHTML =
@@ -1537,6 +1542,439 @@
       { enableHighAccuracy: true, timeout: 9000 }
     );
   }
+
+  // =========================================================================
+  // 8B. v1.5.0 ONE-TAP PHOTO OCR (CHARGER DISPLAY, BANK SLIP & ODOMETER)
+  // =========================================================================
+  function resetOcrStatusUi() {
+    const box = document.getElementById('ql-ocr-status');
+    const preview = document.getElementById('ql-ocr-preview');
+    const spinner = document.getElementById('ql-ocr-spinner');
+    const msg = document.getElementById('ql-ocr-message');
+    const detail = document.getElementById('ql-ocr-detail');
+    if (box) box.classList.add('hidden');
+    if (preview) {
+      preview.src = '';
+      preview.classList.add('hidden');
+    }
+    if (spinner) spinner.classList.remove('hidden');
+    if (msg) {
+      msg.className = 'text-xs font-bold text-sky-300 leading-snug';
+      msg.textContent = 'ไพลินกำลังอ่านตัวเลขจากภาพถ่าย...';
+    }
+    if (detail) detail.textContent = '';
+    document.querySelectorAll('#form-quicklog .ocr-autofilled').forEach((el) => {
+      el.classList.remove('ocr-autofilled');
+    });
+  }
+
+  function highlightOcrField(el) {
+    if (!el) return;
+    el.classList.remove('ocr-autofilled');
+    void el.offsetWidth;
+    el.classList.add('ocr-autofilled');
+    setTimeout(() => el.classList.remove('ocr-autofilled'), 4500);
+  }
+
+  function ensureTesseractLoaded() {
+    if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+      return Promise.resolve(window.Tesseract);
+    }
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[src*="tesseract.min.js"]');
+      const onReady = () => {
+        if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+          resolve(window.Tesseract);
+        } else {
+          reject(new Error('ไม่สามารถโหลดตัวอ่านภาพได้'));
+        }
+      };
+      if (existing) {
+        const started = Date.now();
+        const timer = setInterval(() => {
+          if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+            clearInterval(timer);
+            resolve(window.Tesseract);
+          } else if (Date.now() - started > 10000) {
+            clearInterval(timer);
+            reject(new Error('โหลดตัวอ่านภาพช้าเกินกำหนด (อาจอยู่ในโหมดออฟไลน์)'));
+          }
+        }, 200);
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      script.crossOrigin = 'anonymous';
+      script.onload = onReady;
+      script.onerror = () => reject(new Error('ไม่สามารถเชื่อมต่ออินเทอร์เน็ตเพื่อโหลดตัวอ่านภาพ'));
+      document.head.appendChild(script);
+    });
+  }
+
+  function preprocessImageForOcr(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxDim = 1400;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              const ratio = Math.min(maxDim / width, maxDim / height);
+              width = Math.round(width * ratio);
+              height = Math.round(height * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.filter = 'contrast(1.18) brightness(1.04)';
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve({ canvas, previewDataUrl: canvas.toDataURL('image/jpeg', 0.72) });
+          } catch (_) {
+            resolve({ canvas: file, previewDataUrl: String(reader.result || '') });
+          }
+        };
+        img.onerror = () => resolve({ canvas: file, previewDataUrl: '' });
+        img.src = String(reader.result || '');
+      };
+      reader.onerror = () => resolve({ canvas: file, previewDataUrl: '' });
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function normalizeThaiDigits(str) {
+    const map = { '๐': '0', '๑': '1', '๒': '2', '๓': '3', '๔': '4', '๕': '5', '๖': '6', '๗': '7', '๘': '8', '๙': '9' };
+    return String(str || '').replace(/[๐-๙]/g, (ch) => map[ch] || ch);
+  }
+
+  function parseNumericToken(raw) {
+    if (!raw) return null;
+    const cleaned = String(raw).replace(/,/g, '').replace(/\s+/g, '');
+    const num = parseFloat(cleaned);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  /**
+   * Client-side OCR parser for:
+   *  - EV DC/AC charger displays (kWh, SOC%, THB, time)
+   *  - Thai mobile banking slips & charging receipts (THB, kWh/หน่วย, date/time, operator)
+   *  - Fuel receipts (Liters, THB, Baht/L)
+   *  - Vehicle instrument clusters (Odometer km)
+   */
+  function parseOcrReceiptText(rawText, isEv = true) {
+    const text = normalizeThaiDigits(rawText).replace(/\r/g, '\n');
+    const result = {
+      energy: null,
+      cost: null,
+      unitPrice: null,
+      odometer: null,
+      socBefore: null,
+      socAfter: null,
+      dateIso: null,
+      station: null
+    };
+
+    // 1. Energy (kWh for EV, Liters for Fuel)
+    if (isEv) {
+      const kwhPatterns = [
+        /(\d{1,3}(?:,\d{3})*(?:\.\d{1,3})?)\s*(?:k\s*w\s*h|kw\.?h|หน่วย)/i,
+        /(?:energy|charging\s*energy|delivered|ปริมาณไฟ|พลังงาน|จำนวนหน่วย)[^\d\n]{0,18}(\d{1,3}(?:\.\d{1,3})?)/i
+      ];
+      for (const pat of kwhPatterns) {
+        const m = text.match(pat);
+        if (m) {
+          const val = parseNumericToken(m[1]);
+          if (val !== null && val > 0 && val <= 250) {
+            result.energy = val;
+            break;
+          }
+        }
+      }
+    } else {
+      const literPatterns = [
+        /(\d{1,3}(?:\.\d{1,3})?)\s*(?:liters?|litres?|ltr|ลิตร|\bL\b)/i,
+        /(?:volume|qty|ปริมาณ)[^\d\n]{0,16}(\d{1,3}(?:\.\d{1,3})?)/i
+      ];
+      for (const pat of literPatterns) {
+        const m = text.match(pat);
+        if (m) {
+          const val = parseNumericToken(m[1]);
+          if (val !== null && val > 0 && val <= 150) {
+            result.energy = val;
+            break;
+          }
+        }
+      }
+    }
+
+    // 2. Total Cost / THB
+    const costPatterns = [
+      /(?:รวมทั้งสิ้น|ยอดชำระ|จำนวนเงิน|ยอดโอน|ยอดสุทธิ|ราคาสุทธิ|net\s*total|grand\s*total|total\s*amount|total|amount)[^\d\n]{0,20}(?:฿|thb|บาท)?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)/i,
+      /(?:฿|thb)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)/i,
+      /(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)\s*(?:บาท|thb|฿)/i
+    ];
+    for (const pat of costPatterns) {
+      const m = text.match(pat);
+      if (m) {
+        const val = parseNumericToken(m[1]);
+        if (val !== null && val > 0 && val <= 50000) {
+          result.cost = val;
+          break;
+        }
+      }
+    }
+
+    // 3. Unit Price (auto-compute Cost / Energy when both exist, else look for explicit rate)
+    if (result.cost !== null && result.energy !== null && result.energy > 0) {
+      result.unitPrice = Number((result.cost / result.energy).toFixed(2));
+    } else {
+      const rateMatch = text.match(/(\d{1,2}(?:\.\d{1,2})?)\s*(?:฿|บาท|thb)\s*\/\s*(?:kwh|หน่วย|l|ลิตร)/i);
+      if (rateMatch) {
+        const r = parseNumericToken(rateMatch[1]);
+        if (r !== null && r > 0 && r < 100) result.unitPrice = r;
+      }
+    }
+
+    // 4. SOC % Before/After (EV Charger Display)
+    if (isEv) {
+      const socRange = text.match(/(\d{1,3})\s*%\s*(?:->|→|–|-|to)\s*(\d{1,3})\s*%/i);
+      if (socRange) {
+        const b = parseInt(socRange[1], 10);
+        const a = parseInt(socRange[2], 10);
+        if (b >= 0 && b <= 100 && a >= 0 && a <= 100) {
+          result.socBefore = b;
+          result.socAfter = a;
+        }
+      } else {
+        const socSingle = text.match(/(?:soc|battery|แบต)[^\d\n]{0,12}(\d{1,3})\s*%/i);
+        if (socSingle) {
+          const s = parseInt(socSingle[1], 10);
+          if (s >= 0 && s <= 100) result.socAfter = s;
+        }
+      }
+    }
+
+    // 5. Odometer Reading (Instrument Cluster or Service Slip)
+    const odoPatterns = [
+      /(?:odo|odometer|เลขไมล์|ระยะทางรวม)[^\d\n]{0,14}(\d{1,3}(?:,\d{3})+|\d{1,6})/i,
+      /\b(\d{3,6})\s*(?:km|กม\.?)\b/i
+    ];
+    for (const pat of odoPatterns) {
+      const m = text.match(pat);
+      if (m) {
+        const val = parseNumericToken(m[1]);
+        if (val !== null && val >= 0 && val <= 999999) {
+          result.odometer = Math.round(val);
+          break;
+        }
+      }
+    }
+
+    // 6. Date & Time (Supports DD/MM/YYYY, YYYY-MM-DD, and Thai BE years like 2569 -> 2026)
+    const dtSlash = text.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:[^\d\n]{1,6}(\d{1,2}):(\d{2}))?/);
+    const dtIso = text.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2}))?/);
+    if (dtIso) {
+      let yr = parseInt(dtIso[1], 10);
+      if (yr > 2400) yr -= 543;
+      const mo = parseInt(dtIso[2], 10);
+      const dy = parseInt(dtIso[3], 10);
+      const hr = dtIso[4] !== undefined ? parseInt(dtIso[4], 10) : new Date().getHours();
+      const mn = dtIso[5] !== undefined ? parseInt(dtIso[5], 10) : new Date().getMinutes();
+      if (yr >= 2020 && yr <= 2035 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
+        result.dateIso = `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}T${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
+      }
+    } else if (dtSlash) {
+      const dy = parseInt(dtSlash[1], 10);
+      const mo = parseInt(dtSlash[2], 10);
+      let yr = parseInt(dtSlash[3], 10);
+      if (yr < 100) yr += 2000;
+      if (yr > 2400) yr -= 543;
+      const hr = dtSlash[4] !== undefined ? parseInt(dtSlash[4], 10) : new Date().getHours();
+      const mn = dtSlash[5] !== undefined ? parseInt(dtSlash[5], 10) : new Date().getMinutes();
+      if (yr >= 2020 && yr <= 2035 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
+        result.dateIso = `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}T${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
+      }
+    }
+
+    // 7. Operator / Station Detection
+    const stationRules = [
+      { re: /pluz|ev\s*station|ปตท\.?\s*ev/i, name: 'PTT EV Station PluZ' },
+      { re: /pea\s*volta|volta/i, name: 'PEA VOLTA' },
+      { re: /elexa|egat/i, name: 'EleXA EGAT' },
+      { re: /evolt/i, name: 'Evolt Charging Station' },
+      { re: /r[eê]ver|sharger/i, name: 'RÊVERSharger' },
+      { re: /bangchak|บางจาก/i, name: 'บางจาก' },
+      { re: /\bptt\b|ปตท/i, name: 'ปตท.' },
+      { re: /\bshell\b|เชลล์/i, name: 'Shell' },
+      { re: /\bpt\b|พีที/i, name: 'PT Station' }
+    ];
+    for (const rule of stationRules) {
+      if (rule.re.test(text)) {
+        result.station = rule.name;
+        break;
+      }
+    }
+
+    return result;
+  }
+
+  async function handleReceiptPhotoSelected(file) {
+    if (!file) return;
+
+    const vehicle = getActiveVehicle();
+    const isEv = vehicle.type === 'EV';
+    const box = document.getElementById('ql-ocr-status');
+    const preview = document.getElementById('ql-ocr-preview');
+    const spinner = document.getElementById('ql-ocr-spinner');
+    const msg = document.getElementById('ql-ocr-message');
+    const detail = document.getElementById('ql-ocr-detail');
+    const scanBtn = document.getElementById('btn-scan-receipt');
+
+    resetOcrStatusUi();
+    if (box) box.classList.remove('hidden');
+    if (scanBtn) scanBtn.disabled = true;
+
+    try {
+      const { canvas, previewDataUrl } = await preprocessImageForOcr(file);
+      if (preview && previewDataUrl) {
+        preview.src = previewDataUrl;
+        preview.classList.remove('hidden');
+      }
+      if (detail) detail.textContent = 'กำลังเตรียมตัวอ่านภาษาไทยและตัวเลข...';
+
+      const TesseractLib = await ensureTesseractLoaded();
+      const logger = (m) => {
+        if (!detail) return;
+        if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+          detail.textContent = `กำลังวิเคราะห์ภาพถ่าย ${Math.round(m.progress * 100)}%`;
+        } else if (m.status && m.status.includes('loading')) {
+          detail.textContent = 'กำลังโหลดชุดข้อมูลภาษา OCR (ครั้งแรกใช้เวลาสักครู่)...';
+        }
+      };
+
+      let ocrOutput;
+      try {
+        ocrOutput = await TesseractLib.recognize(canvas, 'tha+eng', { logger });
+      } catch (_) {
+        // Fallback cleanly to English/digits model if Thai traineddata cannot load
+        ocrOutput = await TesseractLib.recognize(canvas, 'eng', { logger });
+      }
+
+      const rawText = ocrOutput?.data?.text || '';
+      const parsed = parseOcrReceiptText(rawText, isEv);
+      const filledTags = [];
+
+      if (isEv) {
+        if (parsed.socBefore !== null) {
+          const el = document.getElementById('ql-soc-before');
+          el.value = parsed.socBefore;
+          highlightOcrField(el);
+        }
+        if (parsed.socAfter !== null) {
+          const el = document.getElementById('ql-soc-after');
+          el.value = parsed.socAfter;
+          highlightOcrField(el);
+          filledTags.push(`แบต ${parsed.socAfter}%`);
+        }
+        if (parsed.energy !== null) {
+          const el = document.getElementById('ql-kwh');
+          el.value = parsed.energy.toFixed(2);
+          highlightOcrField(el);
+          filledTags.push(`${parsed.energy.toFixed(2)} kWh`);
+        }
+        if (parsed.cost !== null) {
+          const el = document.getElementById('ql-ev-cost');
+          el.value = parsed.cost.toFixed(2);
+          highlightOcrField(el);
+          filledTags.push(`฿${parsed.cost.toFixed(2)}`);
+        }
+        if (parsed.unitPrice !== null) {
+          const el = document.getElementById('ql-ev-unitprice');
+          el.value = parsed.unitPrice.toFixed(2);
+          highlightOcrField(el);
+          filledTags.push(`฿${parsed.unitPrice.toFixed(2)}/หน่วย`);
+        } else if (parsed.energy !== null && parsed.cost === null) {
+          autoComputeEvCost();
+        }
+      } else {
+        if (parsed.energy !== null) {
+          const el = document.getElementById('ql-liters');
+          el.value = parsed.energy.toFixed(2);
+          highlightOcrField(el);
+          filledTags.push(`${parsed.energy.toFixed(2)} ลิตร`);
+        }
+        if (parsed.cost !== null) {
+          const el = document.getElementById('ql-fuel-cost');
+          el.value = parsed.cost.toFixed(2);
+          highlightOcrField(el);
+          filledTags.push(`฿${parsed.cost.toFixed(2)}`);
+        }
+        if (parsed.unitPrice !== null) {
+          const el = document.getElementById('ql-fuel-price');
+          el.value = parsed.unitPrice.toFixed(2);
+          highlightOcrField(el);
+          filledTags.push(`฿${parsed.unitPrice.toFixed(2)}/ลิตร`);
+        } else if (parsed.energy !== null && parsed.cost === null) {
+          autoComputeFuelCost('liters');
+        }
+      }
+
+      if (parsed.odometer !== null) {
+        const el = document.getElementById('ql-odometer');
+        el.value = parsed.odometer;
+        highlightOcrField(el);
+        filledTags.push(`ไมล์ ${formatNum(parsed.odometer)} กม.`);
+      }
+      if (parsed.dateIso) {
+        const el = document.getElementById('ql-date');
+        el.value = parsed.dateIso;
+        highlightOcrField(el);
+      }
+      if (parsed.station) {
+        const el = document.getElementById('ql-station');
+        if (!el.value.trim()) {
+          el.value = parsed.station;
+          highlightOcrField(el);
+          filledTags.push(parsed.station);
+        }
+      }
+
+      if (spinner) spinner.classList.add('hidden');
+
+      if (filledTags.length > 0) {
+        if (navigator.vibrate) navigator.vibrate([40, 30, 60]);
+        if (msg) {
+          msg.className = 'text-xs font-bold text-emerald-300 leading-snug';
+          msg.textContent = '✅ อ่านค่าสำเร็จ! ตรวจสอบความถูกต้องก่อนกดบันทึก';
+        }
+        if (detail) detail.textContent = `พบข้อมูล: ${filledTags.join(' • ')}`;
+        showToast('อ่านค่าสำเร็จ! ตรวจสอบความถูกต้องก่อนกดบันทึก', 'success');
+      } else {
+        if (msg) {
+          msg.className = 'text-xs font-bold text-amber-300 leading-snug';
+          msg.textContent = '⚠️ ยังไม่พบตัวเลขชัดเจนจากภาพถ่าย';
+        }
+        if (detail) detail.textContent = 'สามารถถ่ายใหม่ให้ใกล้และชัดขึ้น หรือกรอกตัวเลขด้วยตนเองด้านล่างได้ทันทีครับ';
+        showToast('ไม่พบตัวเลขชัดเจน สามารถกรอกด้วยตนเองได้ตามปกติครับ', 'warning');
+      }
+    } catch (err) {
+      if (spinner) spinner.classList.add('hidden');
+      if (msg) {
+        msg.className = 'text-xs font-bold text-amber-300 leading-snug';
+        msg.textContent = '⚠️ โหมดสแกนอัตโนมัติไม่พร้อมใช้งานชั่วคราว';
+      }
+      if (detail) {
+        detail.textContent = `${err?.message || 'ไม่สามารถอ่านภาพได้'} — กรอกข้อมูลด้วยตนเองด้านล่างได้เลยครับ`;
+      }
+      showToast('ไม่สามารถสแกนภาพได้ขณะนี้ กรุณากรอกข้อมูลด้วยตนเองครับ', 'warning');
+    } finally {
+      if (scanBtn) scanBtn.disabled = false;
+    }
+  }
+
+  window.SmartFleetOcr = { parseOcrReceiptText };
 
   function handleQuickLogSubmit(e) {
     e.preventDefault();
@@ -2374,6 +2812,24 @@
     // Quick Log Openers
     document.getElementById('btn-open-quicklog')?.addEventListener('click', openQuickLogModal);
     document.getElementById('btn-home-quicklog')?.addEventListener('click', openQuickLogModal);
+
+    // Quick Log v1.5.0 AI Photo OCR Triggers (Camera & Gallery)
+    document.getElementById('btn-scan-receipt')?.addEventListener('click', () => {
+      document.getElementById('input-receipt-camera')?.click();
+    });
+    document.getElementById('btn-scan-gallery')?.addEventListener('click', () => {
+      document.getElementById('input-receipt-gallery')?.click();
+    });
+    document.getElementById('input-receipt-camera')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleReceiptPhotoSelected(file);
+      e.target.value = '';
+    });
+    document.getElementById('input-receipt-gallery')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleReceiptPhotoSelected(file);
+      e.target.value = '';
+    });
 
     // Quick Log Mode & Live Computations
     document.getElementById('btn-ql-mode-charge')?.addEventListener('click', () => setQuickLogMode('CHARGE'));

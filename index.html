@@ -39,28 +39,28 @@
   <div id="toast-container" aria-live="polite"></div>
 
   <!-- Top App Header -->
-  <header class="sticky top-0 z-50 backdrop-blur-lg bg-slate-950/65 border-b border-white/10">
-    <div class="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-11 h-11 rounded-2xl flex items-center justify-center font-extrabold text-xl shadow-lg shrink-0"
+  <header class="sticky top-0 z-50 backdrop-blur-lg bg-slate-950/75 border-b border-white/10">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-base shadow-lg shrink-0"
              style="background: var(--fab-gradient); color: #06101F;" aria-hidden="true">
           K
         </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">K Smart Fleet Hub</h1>
-            <span id="network-pill" class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 shrink-0">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-[15px] sm:text-base font-extrabold tracking-tight whitespace-nowrap leading-tight">K Smart Fleet</h1>
+            <span id="network-pill" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 shrink-0" title="สถานะการเชื่อมต่อ">
               <span class="pulse-dot"></span>
-              <span id="network-pill-text">พร้อมใช้งาน</span>
+              <span id="network-pill-text" class="hidden sm:inline">พร้อมใช้งาน</span>
             </span>
           </div>
-          <p class="text-[11px] text-slate-400 truncate">ไพลินคู่ใจครูไก่ • สมุดพกดูแลรถอัจฉริยะ</p>
+          <p class="text-[10.5px] sm:text-[11px] text-slate-400 leading-tight truncate">ไพลินคู่ใจครูไก่ • สมุดพกดูแลรถอัจฉริยะ</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="btn-open-sos" type="button" class="btn-danger px-3.5 text-xs sm:text-sm" aria-label="เปิดคู่มือและเบอร์โทรฉุกเฉิน">
-          <span>🚨</span>
+      <div class="flex items-center shrink-0">
+        <button id="btn-open-sos" type="button" class="btn-danger px-2.5 sm:px-3.5 text-xs rounded-full gap-1 shrink-0 whitespace-nowrap" aria-label="เปิดคู่มือและเบอร์โทรฉุกเฉิน">
+          <span aria-hidden="true">🚨</span>
           <span>ฉุกเฉิน</span>
         </button>
       </div>
@@ -76,10 +76,10 @@
     <section id="tab-home" class="tab-panel active space-y-4" aria-label="หน้าหลัก">
 
       <!-- Multi-Vehicle Switcher Bar (Strict 2-Column Mobile Grid) -->
-      <div class="cockpit-card p-3.5 space-y-2.5">
+      <div class="cockpit-card p-3 sm:p-3.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-bold uppercase tracking-wider text-slate-400">สลับรถที่กำลังใช้งาน</span>
-          <button id="btn-home-add-vehicle" type="button" class="text-xs font-bold theme-text-secondary px-3 min-h-[48px] rounded-xl hover:bg-white/5 shrink-0 whitespace-nowrap">
+          <button id="btn-home-add-vehicle" type="button" class="text-xs font-bold theme-text-secondary px-2.5 min-h-[48px] rounded-xl hover:bg-white/5 shrink-0 whitespace-nowrap">
             + เพิ่มรถ
           </button>
         </div>
@@ -109,13 +109,13 @@
         <div class="cockpit-card p-4 space-y-3">
           <div class="flex justify-between items-center gap-2">
             <div class="flex items-center gap-2 min-w-0 flex-1">
-              <span class="text-lg shrink-0">🔔</span>
+              <span class="text-base sm:text-lg shrink-0">🔔</span>
               <div class="min-w-0">
-                <h2 class="text-sm font-bold truncate">แจ้งเตือนบำรุงรักษา</h2>
-                <p class="text-[11px] text-slate-400 truncate">ติดตามรอบเช็กระยะ & ความปลอดภัย</p>
+                <h2 class="text-[13px] sm:text-sm font-bold leading-snug">แจ้งเตือนบำรุงรักษา</h2>
+                <p class="text-[11px] text-slate-400 leading-snug">ติดตามรอบเช็กระยะ & ความปลอดภัย</p>
               </div>
             </div>
-            <button id="btn-add-alert" type="button" class="btn-secondary text-xs px-3 rounded-full shrink-0 whitespace-nowrap">
+            <button id="btn-add-alert" type="button" class="btn-secondary text-[11px] sm:text-xs px-2.5 sm:px-3 rounded-full shrink-0 whitespace-nowrap">
               + เพิ่มแจ้งเตือน
             </button>
           </div>
@@ -145,10 +145,10 @@
       <div class="cockpit-card p-4 space-y-3">
         <div class="flex justify-between items-center gap-2">
           <div class="min-w-0 flex-1">
-            <h2 class="text-sm font-bold truncate">ประวัติการชาร์จ / เติมน้ำมัน</h2>
-            <p class="text-[11px] text-slate-400 truncate">แยกบันทึกจ่ายไฟออกอัตโนมัติ</p>
+            <h2 class="text-[13px] sm:text-sm font-bold leading-snug">ประวัติการชาร์จ / เติมน้ำมัน</h2>
+            <p class="text-[11px] text-slate-400 leading-snug">แยกบันทึกจ่ายไฟออกอัตโนมัติ</p>
           </div>
-          <button id="btn-home-quicklog" type="button" class="btn-primary text-xs px-4 rounded-full shrink-0 whitespace-nowrap">
+          <button id="btn-home-quicklog" type="button" class="btn-primary text-xs px-3.5 rounded-full shrink-0 whitespace-nowrap">
             + จดไว
           </button>
         </div>

@@ -20,11 +20,15 @@
       id: 'st-pluz-sawi-down',
       kind: 'charger',
       name: 'PTT EV Station PluZ สวี (ขาล่อง)',
-      provider: 'PTT PluZ',
+      provider: 'PTT EV Station PluZ',
+      providerBadgeBg: '#0EA5E9',
       direction: 'downbound',
       directionLabel: 'ขาล่อง ใต้',
       powerKw: 120,
-      connectors: '2× CCS2 (120 kW)',
+      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
+      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
+      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
+      connectors: '2 ตู้ DC • 4× CCS2 (120 kW)',
       highway: 'ทล.41 กม.28 อ.สวี จ.ชุมพร',
       lat: 10.2354,
       lng: 99.0864,
@@ -35,24 +39,50 @@
       kind: 'charger',
       name: 'PEA VOLTA สวี–ชุมพร (ขาขึ้น)',
       provider: 'PEA VOLTA',
+      providerBadgeBg: '#A855F7',
       direction: 'upbound',
       directionLabel: 'ขาขึ้น กทม.',
       powerKw: 120,
-      connectors: '2× CCS2 (120 kW) + AC',
+      chargerCount: 'ตู้ชาร์จ DC 1 ตู้ (2 หัวชาร์จ CCS2) + AC 1 หัว',
+      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
+      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
+      connectors: '1 ตู้ DC • 2× CCS2 (120 kW) + AC',
       highway: 'ทล.41 ฝั่งขาขึ้น กทม. อ.สวี',
       lat: 10.2580,
       lng: 99.0925,
       note: 'ค่าไฟคุ้มค่า ช่วง Off-Peak เฉลี่ยประหยัดมาก'
     },
     {
+      id: 'st-evolt-chumphon-down',
+      kind: 'charger',
+      name: 'Evolt ชุมพรเซ็นเตอร์ (ทล.4 ขาล่อง)',
+      provider: 'Evolt',
+      providerBadgeBg: '#10B981',
+      direction: 'downbound',
+      directionLabel: 'ขาล่อง ใต้',
+      powerKw: 160,
+      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
+      powerSpec: 'กำลังไฟสูงสุด: 120 kW – 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
+      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
+      connectors: '2 ตู้ DC • 4× CCS2 (120–160 kW)',
+      highway: 'ทล.4 อ.เมือง จ.ชุมพร',
+      lat: 10.4682,
+      lng: 99.1520,
+      note: 'สถานีความเร็วสูงเข้าถึงง่ายจากแยกปฐมพร จอดสะดวกมีหลังคา'
+    },
+    {
       id: 'st-elexa-pathomphon-up',
       kind: 'charger',
       name: 'EleXA แยกปฐมพร ชุมพร (ขาขึ้น กทม.)',
       provider: 'EleXA EGAT',
+      providerBadgeBg: '#F59E0B',
       direction: 'upbound',
       directionLabel: 'ขาขึ้น กทม.',
       powerKw: 180,
-      connectors: '2× CCS2 (180 kW Ultra Fast)',
+      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
+      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไวเต็มกำลัง 15 นาที)',
+      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.90 ฿/หน่วย',
+      connectors: '2 ตู้ DC • 4× CCS2 (180 kW Ultra Fast)',
       highway: 'ทล.4 แยกปฐมพร เมืองชุมพร',
       lat: 10.4912,
       lng: 99.1194,
@@ -63,10 +93,14 @@
       kind: 'charger',
       name: 'RÊVERSharger เมืองชุมพร (ขาล่อง)',
       provider: 'RÊVERSharger',
+      providerBadgeBg: '#38BDF8',
       direction: 'downbound',
       directionLabel: 'ขาล่อง ใต้',
       powerKw: 160,
-      connectors: '2× CCS2 (160 kW)',
+      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
+      powerSpec: 'กำลังไฟสูงสุด: 160 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
+      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
+      connectors: '2 ตู้ DC • 4× CCS2 (160 kW)',
       highway: 'ทล.4 ขาล่อง ก่อนเข้าเมืองชุมพร',
       lat: 10.4785,
       lng: 99.1362,
@@ -75,12 +109,16 @@
     {
       id: 'st-pluz-thasae-up',
       kind: 'charger',
-      name: 'PTT EV PluZ ท่าแซะ ชุมพร (ขาขึ้น กทม.)',
-      provider: 'PTT PluZ',
+      name: 'PTT EV Station PluZ ท่าแซะ (ขาขึ้น กทม.)',
+      provider: 'PTT EV Station PluZ',
+      providerBadgeBg: '#0EA5E9',
       direction: 'upbound',
       directionLabel: 'ขาขึ้น กทม.',
       powerKw: 120,
-      connectors: '2× CCS2 (120 kW)',
+      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
+      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
+      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
+      connectors: '2 ตู้ DC • 4× CCS2 (120 kW)',
       highway: 'ทล.4 กม.470 อ.ท่าแซะ',
       lat: 10.6652,
       lng: 99.1721,
@@ -89,12 +127,16 @@
     {
       id: 'st-pluz-langsuan-down',
       kind: 'charger',
-      name: 'PTT EV PluZ หลังสวน (ขาล่อง ใต้)',
-      provider: 'PTT PluZ',
+      name: 'PTT EV Station PluZ หลังสวน (ขาล่อง ใต้)',
+      provider: 'PTT EV Station PluZ',
+      providerBadgeBg: '#0EA5E9',
       direction: 'downbound',
       directionLabel: 'ขาล่อง ใต้',
       powerKw: 180,
-      connectors: '2× CCS2 (180 kW)',
+      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
+      powerSpec: 'กำลังไฟสูงสุด: 180 kW (รองรับ Q05 ชาร์จไว 15 นาที)',
+      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
+      connectors: '2 ตู้ DC • 4× CCS2 (180 kW)',
       highway: 'ทล.41 อ.หลังสวน จ.ชุมพร',
       lat: 9.9458,
       lng: 99.0785,
@@ -105,10 +147,14 @@
       kind: 'charger',
       name: 'EleXA ละแม ชุมพร (ขาขึ้น กทม.)',
       provider: 'EleXA EGAT',
+      providerBadgeBg: '#F59E0B',
       direction: 'upbound',
       directionLabel: 'ขาขึ้น กทม.',
       powerKw: 120,
-      connectors: '2× CCS2 (120 kW)',
+      chargerCount: 'ตู้ชาร์จ DC 1 ตู้ (2 หัวชาร์จ CCS2)',
+      powerSpec: 'กำลังไฟสูงสุด: 120 kW (รองรับ Q05 ชาร์จไว 15–18 นาที)',
+      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.90 ฿/หน่วย',
+      connectors: '1 ตู้ DC • 2× CCS2 (120 kW)',
       highway: 'ทล.41 อ.ละแม จ.ชุมพร',
       lat: 9.7661,
       lng: 99.0882,
@@ -118,11 +164,15 @@
       id: 'st-ultra-prachuap-up',
       kind: 'charger',
       name: 'Ultra Fast Hub บางสะพาน–ทับสะแก (ขาขึ้น)',
-      provider: 'PTT / Elexa Hub',
+      provider: 'PTT PluZ / EleXA',
+      providerBadgeBg: '#0EA5E9',
       direction: 'upbound',
       directionLabel: 'ขาขึ้น กทม.',
       powerKw: 360,
-      connectors: '4× CCS2 (360 kW Liquid-Cooled)',
+      chargerCount: 'ตู้ชาร์จ DC 3 ตู้ (6 หัวชาร์จ CCS2 Liquid-Cooled)',
+      powerSpec: 'กำลังไฟสูงสุด: 360 kW (รองรับ Q05 เต็มกำลัง 162 kW ใน 15 นาที)',
+      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย',
+      connectors: '3 ตู้ DC • 6× CCS2 (360 kW)',
       highway: 'ทล.4 อ.บางสะพาน จ.ประจวบฯ',
       lat: 11.2118,
       lng: 99.4765,
@@ -131,12 +181,16 @@
     {
       id: 'st-ultra-surat-down',
       kind: 'charger',
-      name: 'DC Ultra 240 kW ไชยา–สุราษฎร์ฯ (ขาล่อง)',
-      provider: 'PEA VOLTA / Hub',
+      name: 'PEA VOLTA Ultra ไชยา–สุราษฎร์ฯ (ขาล่อง)',
+      provider: 'PEA VOLTA',
+      providerBadgeBg: '#A855F7',
       direction: 'downbound',
       directionLabel: 'ขาล่อง ใต้',
       powerKw: 240,
-      connectors: '4× CCS2 (240 kW)',
+      chargerCount: 'ตู้ชาร์จ DC 2 ตู้ (4 หัวชาร์จ CCS2)',
+      powerSpec: 'กำลังไฟสูงสุด: 240 kW (รองรับ Q05 ชาร์จไวเต็มกำลัง 15 นาที)',
+      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
+      connectors: '2 ตู้ DC • 4× CCS2 (240 kW)',
       highway: 'ทล.41 อ.ไชยา จ.สุราษฎร์ธานี',
       lat: 9.3865,
       lng: 99.1942,
@@ -658,8 +712,8 @@
   // =========================================================================
   function getVehicleSvgIcon(vehicle, size = 'sm') {
     const isEv = vehicle.type === 'EV';
-    const w = size === 'lg' ? 54 : 36;
-    const h = size === 'lg' ? 32 : 22;
+    const w = size === 'lg' ? 52 : 30;
+    const h = size === 'lg' ? 30 : 18;
 
     if (isEv) {
       // เจ้าสีหมอก — Sleek EV SUV in metallic Starlight Grey (#94A3B8 / #CBD5E1) + Electric Sky Blue (#38BDF8) accents
@@ -726,8 +780,8 @@
           <button type="button" class="vehicle-pill w-full ${isActive ? 'active' : ''}" data-switch-vehicle="${escapeHtml(v.id)}">
             <span class="vehicle-svg-badge">${getVehicleSvgIcon(v, 'sm')}</span>
             <div class="min-w-0 flex-1 text-left leading-tight">
-              <div class="text-sm font-extrabold truncate">${escapeHtml(v.name)}</div>
-              <div class="text-[11px] opacity-80 truncate">${escapeHtml(v.plate)}</div>
+              <div class="text-[13px] sm:text-sm font-extrabold leading-tight whitespace-nowrap">${escapeHtml(v.name)}</div>
+              <div class="text-[10.5px] sm:text-[11px] opacity-85 leading-tight whitespace-nowrap">${escapeHtml(v.plate)}</div>
             </div>
           </button>
         `;
@@ -1157,22 +1211,48 @@
         });
 
         const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
-        const popupHtml = `
-          <div style="min-width:210px;font-family:'Prompt',sans-serif;">
-            <div style="font-weight:800;font-size:13px;margin-bottom:4px;">${escapeHtml(p.name)}</div>
-            <div style="font-size:11px;color:#CBD5E1;margin-bottom:4px;">${escapeHtml(p.highway)}</div>
-            <div style="font-size:11px;color:#38BDF8;font-weight:700;margin-bottom:6px;">
-              ${isCam ? `จำกัดความเร็ว ${p.speedLimit} กม./ชม.` : `${p.powerKw} kW • ${p.directionLabel}`}
+        const popupHtml = isCam
+          ? `
+          <div style="min-width:225px;max-width:270px;font-family:'Prompt',sans-serif;line-height:1.45;">
+            <div style="display:inline-block;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(239,68,68,0.22);color:#FCA5A5;border:1px solid rgba(239,68,68,0.45);margin-bottom:5px;">
+              📸 กล้องตรวจจับความเร็ว • ${escapeHtml(p.directionLabel)}
             </div>
-            <div style="font-size:11px;color:#94A3B8;margin-bottom:8px;">${escapeHtml(p.note)}</div>
+            <div style="font-weight:800;font-size:13px;color:#F8FAFC;margin-bottom:3px;">${escapeHtml(p.name)}</div>
+            <div style="font-size:11px;color:#CBD5E1;margin-bottom:5px;">📍 ${escapeHtml(p.highway)}</div>
+            <div style="font-size:11px;color:#FCA5A5;font-weight:700;margin-bottom:5px;">จำกัดความเร็วสูงสุด: ${p.speedLimit} กม./ชม.</div>
+            <div style="font-size:11px;color:#94A3B8;margin-bottom:9px;">${escapeHtml(p.note)}</div>
             <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
-               style="display:inline-block;width:100%;text-align:center;background:#10B981;color:#06101F;font-weight:800;padding:8px 10px;border-radius:10px;text-decoration:none;font-size:12px;">
+               style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;background:#38BDF8;color:#06101F;font-weight:800;padding:8px 10px;border-radius:10px;text-decoration:none;font-size:12px;">
+              🧭 นำทางด้วย Google Maps
+            </a>
+          </div>
+        `
+          : `
+          <div style="min-width:240px;max-width:280px;font-family:'Prompt',sans-serif;line-height:1.45;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:6px;">
+              <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:${p.providerBadgeBg || '#0EA5E9'};color:#06101F;">
+                ${escapeHtml(p.provider || 'DC Fast Charge')}
+              </span>
+              <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,0.1);color:#E2E8F0;">
+                ${escapeHtml(p.directionLabel)}
+              </span>
+            </div>
+            <div style="font-weight:800;font-size:13px;color:#F8FAFC;margin-bottom:3px;">${escapeHtml(p.name)}</div>
+            <div style="font-size:11px;color:#CBD5E1;margin-bottom:6px;">📍 ${escapeHtml(p.highway)}</div>
+            <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:7px 8px;margin-bottom:7px;font-size:11px;">
+              <div style="color:#E2E8F0;font-weight:700;margin-bottom:3px;">🔌 ${escapeHtml(p.chargerCount || p.connectors)}</div>
+              <div style="color:#38BDF8;font-weight:700;margin-bottom:3px;">⚡ ${escapeHtml(p.powerSpec || `กำลังไฟสูงสุด: ${p.powerKw} kW`)}</div>
+              <div style="color:#34D399;font-weight:600;">💰 ${escapeHtml(p.pricing || 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย')}</div>
+            </div>
+            <div style="font-size:11px;color:#94A3B8;margin-bottom:9px;">${escapeHtml(p.note)}</div>
+            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+               style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;background:linear-gradient(135deg,#10B981,#38BDF8);color:#06101F;font-weight:800;padding:9px 10px;border-radius:10px;text-decoration:none;font-size:12px;">
               🧭 นำทางด้วย Google Maps
             </a>
           </div>
         `;
 
-        window.L.marker([p.lat, p.lng], { icon }).bindPopup(popupHtml).addTo(markersLayer);
+        window.L.marker([p.lat, p.lng], { icon }).bindPopup(popupHtml, { maxWidth: 295 }).addTo(markersLayer);
       });
     }
 
@@ -1186,29 +1266,38 @@
         const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
         const badgeHtml = isCam
           ? `<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40">📸 จำกัด ${p.speedLimit} กม./ชม.</span>`
-          : `<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-              p.direction === 'upbound'
-                ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
-                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-            }">⚡ ${p.powerKw} kW • ${p.directionLabel}</span>`;
+          : `<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#38BDF8'};">${escapeHtml(p.provider || 'DC Charge')}</span>
+             <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+               p.direction === 'upbound'
+                 ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
+                 : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+             }">⚡ ${p.powerKw} kW • ${p.directionLabel}</span>`;
 
         return `
           <div class="cockpit-subcard p-3.5 flex flex-col justify-between gap-3">
-            <div class="space-y-1">
+            <div class="space-y-1.5">
               <div class="flex flex-wrap items-center gap-1.5">
                 ${badgeHtml}
               </div>
-              <h4 class="text-sm font-bold text-slate-100">${escapeHtml(p.name)}</h4>
-              <p class="text-[11px] text-slate-400">${escapeHtml(p.highway)}</p>
-              ${p.connectors ? `<p class="text-[11px] text-sky-300 font-semibold">${escapeHtml(p.connectors)}</p>` : ''}
+              <h4 class="text-sm font-bold text-slate-100 leading-snug">${escapeHtml(p.name)}</h4>
+              <p class="text-[11px] text-slate-400">📍 ${escapeHtml(p.highway)}</p>
+              ${
+                !isCam
+                  ? `<div class="rounded-xl bg-black/25 border border-white/10 p-2.5 space-y-1 text-[11px]">
+                       <div class="text-slate-100 font-semibold">🔌 ${escapeHtml(p.chargerCount || p.connectors)}</div>
+                       <div class="text-sky-300 font-semibold">⚡ ${escapeHtml(p.powerSpec || `กำลังไฟสูงสุด: ${p.powerKw} kW`)}</div>
+                       <div class="text-emerald-300 font-medium">💰 ${escapeHtml(p.pricing || 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย')}</div>
+                     </div>`
+                  : ''
+              }
               <p class="text-[11px] text-slate-300">${escapeHtml(p.note)}</p>
             </div>
             <div class="flex gap-2">
-              <button type="button" class="btn-secondary text-xs flex-1" data-focus-pin="${p.lat},${p.lng}">
-                🎯 ซูมบนแผนที่
+              <button type="button" class="btn-secondary text-xs px-3 shrink-0" data-focus-pin="${p.lat},${p.lng}">
+                🎯 ดูบนแผนที่
               </button>
               <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="touch-btn btn-primary text-xs flex-1 no-underline">
-                🧭 Google Maps
+                🧭 นำทางด้วย Google Maps
               </a>
             </div>
           </div>

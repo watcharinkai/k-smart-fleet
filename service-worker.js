@@ -1,4 +1,4 @@
-const CACHE_NAME = 'k-smart-fleet-v1.3.0';
+const CACHE_NAME = 'k-smart-fleet-v1.4.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -40,21 +40,19 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Same-origin static assets: Cache First with background update
+  // Same-origin static assets: Network-First so GitHub Pages updates appear immediately,
+  // with seamless Cache Fallback for 100% offline use.
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((response) => {
-            if (response && response.ok) {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-          .catch(() => cached || caches.match('./index.html'));
-        return cached || networkFetch;
-      })
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
     );
     return;
   }

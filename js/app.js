@@ -3704,6 +3704,14 @@
     });
     document.getElementById('btn-admin-export-cbt')?.addEventListener('click', exportCbtNetworkReport);
 
+    // v1.8.1 Community Support & Dynamic PromptPay QR Modal (081-345-6743)
+    document.getElementById('btn-open-donation')?.addEventListener('click', () => {
+      openModal('modal-donation');
+      renderPromptPayQrCard();
+    });
+    document.getElementById('btn-copy-promptpay')?.addEventListener('click', copyPromptPayNumber);
+    document.getElementById('btn-save-qr-image')?.addEventListener('click', savePromptPayQrImage);
+
     // Online / Offline Status Indicator
     const syncNetworkBadge = () => {
       const txt = document.getElementById('network-pill-text');
@@ -3715,6 +3723,205 @@
     window.addEventListener('offline', syncNetworkBadge);
     syncNetworkBadge();
   }
+
+  // =========================================================================
+  // 13B. v1.8.1 EMVCo THAI PROMPTPAY QR GENERATOR (081-345-6743)
+  // =========================================================================
+  const PROMPTPAY_MOBILE = '0813456743';
+  const PROMPTPAY_DISPLAY = '081-345-6743';
+  const PROMPTPAY_NAME = 'ว่าที่ พ.ต. วัชรินทร์ แสวงการ (ครูไก่ CBTAT)';
+
+  function crc16CcittFalse(str) {
+    let crc = 0xffff;
+    for (let i = 0; i < str.length; i++) {
+      crc ^= str.charCodeAt(i) << 8;
+      for (let j = 0; j < 8; j++) {
+        if ((crc & 0x8000) !== 0) {
+          crc = ((crc << 1) ^ 0x1021) & 0xffff;
+        } else {
+          crc = (crc << 1) & 0xffff;
+        }
+      }
+    }
+    return crc.toString(16).toUpperCase().padStart(4, '0');
+  }
+
+  function buildPromptPayPayload(mobileNumber = PROMPTPAY_MOBILE, amount = null) {
+    const digits = String(mobileNumber).replace(/\D/g, '');
+    const formattedMobile = digits.startsWith('0') ? `0066${digits.slice(1)}` : `0066${digits}`;
+    const tlv = (tag, val) => `${tag}${String(val.length).padStart(2, '0')}${val}`;
+    const merchantInfo = tlv('00', 'A000000677010111') + tlv('01', formattedMobile);
+
+    let payload =
+      tlv('00', '01') +
+      tlv('01', amount && Number(amount) > 0 ? '12' : '11') +
+      tlv('29', merchantInfo) +
+      tlv('58', 'TH') +
+      tlv('53', '764');
+
+    if (amount && Number(amount) > 0) {
+      payload += tlv('54', Number(amount).toFixed(2));
+    }
+
+    payload += '6304';
+    return payload + crc16CcittFalse(payload);
+  }
+
+  function ensureQrLibLoaded() {
+    if (typeof window.qrcode === 'function') return Promise.resolve(window.qrcode);
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[src*="qrcode-generator"]');
+      if (existing) {
+        const started = Date.now();
+        const t = setInterval(() => {
+          if (typeof window.qrcode === 'function') {
+            clearInterval(t);
+            resolve(window.qrcode);
+          } else if (Date.now() - started > 6000) {
+            clearInterval(t);
+            reject(new Error('QR library load timeout'));
+          }
+        }, 120);
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+      s.crossOrigin = 'anonymous';
+      s.onload = () => (typeof window.qrcode === 'function' ? resolve(window.qrcode) : reject(new Error('QR unavailable')));
+      s.onerror = () => reject(new Error('Offline'));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function renderPromptPayQrCard() {
+    const canvas = document.getElementById('donation-qr-canvas');
+    const fallback = document.getElementById('donation-qr-fallback');
+    if (!canvas) return;
+
+    try {
+      const qrFactory = await ensureQrLibLoaded();
+      const payload = buildPromptPayPayload(PROMPTPAY_MOBILE);
+      const qr = qrFactory(0, 'M');
+      qr.addData(payload);
+      qr.make();
+
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width; // 540
+      const H = canvas.height; // 660
+
+      // Clean white card base
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, W, H);
+
+      // Thai QR Payment Navy Header Banner
+      ctx.fillStyle = '#003D6A';
+      ctx.fillRect(0, 0, W, 92);
+
+      // Accent emerald stripe under header
+      ctx.fillStyle = '#10B981';
+      ctx.fillRect(0, 92, W, 6);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 26px Prompt, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('THAI QR PAYMENT • พร้อมเพย์', W / 2, 46);
+      ctx.fillStyle = '#BAE6FD';
+      ctx.font = '600 17px Prompt, sans-serif';
+      ctx.fillText('ร่วมสนับสนุน K Smart Fleet (ตามสมัครใจ)', W / 2, 75);
+
+      // Draw crisp QR matrix with generous 4-module quiet zone
+      const count = qr.getModuleCount();
+      const qrBoxSize = 372;
+      const quietModules = 4;
+      const totalModules = count + quietModules * 2;
+      const cellSize = Math.floor(qrBoxSize / totalModules);
+      const actualQrPx = cellSize * count;
+      const startX = Math.floor((W - actualQrPx) / 2);
+      const startY = 122 + Math.floor((qrBoxSize - actualQrPx) / 2);
+
+      ctx.fillStyle = '#0F172A';
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) {
+            ctx.fillRect(startX + c * cellSize, startY + r * cellSize, cellSize, cellSize);
+          }
+        }
+      }
+
+      // Subtle divider & account details baked into PNG for gallery saves
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(40, 524);
+      ctx.lineTo(W - 40, 524);
+      ctx.stroke();
+
+      ctx.fillStyle = '#003D6A';
+      ctx.font = 'bold 28px JetBrains Mono, monospace';
+      ctx.fillText(PROMPTPAY_DISPLAY, W / 2, 566);
+
+      ctx.fillStyle = '#0F172A';
+      ctx.font = 'bold 20px Prompt, sans-serif';
+      ctx.fillText(PROMPTPAY_NAME, W / 2, 604);
+
+      ctx.fillStyle = '#64748B';
+      ctx.font = '500 15px Prompt, sans-serif';
+      ctx.fillText('สแกนได้ทุกแอปธนาคาร • ไม่มีขั้นต่ำ', W / 2, 636);
+
+      canvas.classList.remove('hidden');
+      fallback?.classList.add('hidden');
+    } catch (_) {
+      canvas.classList.add('hidden');
+      fallback?.classList.remove('hidden');
+    }
+  }
+
+  function copyPromptPayNumber() {
+    const done = () => showToast(`คัดลอกเบอร์พร้อมเพย์ ${PROMPTPAY_DISPLAY} เรียบร้อยแล้ว!`, 'success');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(PROMPTPAY_MOBILE).then(done).catch(() => {
+        fallbackCopyText(PROMPTPAY_MOBILE);
+        done();
+      });
+    } else {
+      fallbackCopyText(PROMPTPAY_MOBILE);
+      done();
+    }
+  }
+
+  function fallbackCopyText(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } catch (_) {}
+    document.body.removeChild(ta);
+  }
+
+  function savePromptPayQrImage() {
+    const canvas = document.getElementById('donation-qr-canvas');
+    if (!canvas || canvas.classList.contains('hidden')) {
+      showToast('ยังไม่มีภาพ QR ให้บันทึก กรุณาลองใหม่ขณะออนไลน์', 'warning');
+      return;
+    }
+    try {
+      const link = document.createElement('a');
+      link.download = 'K_SmartFleet_PromptPay_0813456743.png';
+      link.href = canvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('บันทึกรูป QR พร้อมเพย์ลงเครื่องเรียบร้อยแล้วครับ 💙', 'success');
+    } catch (_) {
+      showToast('ไม่สามารถบันทึกภาพอัตโนมัติได้ สามารถแคปหน้าจอแทนได้ทันทีครับ', 'warning');
+    }
+  }
+
+  window.SmartFleetPromptPay = { buildPromptPayPayload, crc16CcittFalse };
 
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {

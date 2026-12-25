@@ -257,7 +257,7 @@
         nickname: 'ไพลินคู่ใจ',
         fullModel: 'CHANGAN NEVO Q05 ULTRA',
         color: 'Starlight Grey',
-        plate: 'CHANGAN Q05',
+        plate: 'Nevo Q05',
         type: 'EV',
         theme: 'nevo',
         status: 'พร้อมออกเดินทาง',
@@ -564,7 +564,7 @@
     data.appTitle = 'K Smart Fleet Hub';
     data.vehicles.forEach((v) => {
       if (v.id === 'nevo-q05-ultra' && v.name === 'Nevo Q05 Ultra') v.name = 'เจ้าสีหมอก';
-      if (v.plate && /0969|0906/i.test(v.plate)) v.plate = 'CHANGAN Q05';
+      if (v.plate && (/0969|0906/i.test(v.plate) || v.plate === 'CHANGAN Q05')) v.plate = 'Nevo Q05';
       if (v.status === 'Day 1 Ready') v.status = 'พร้อมออกเดินทาง';
       if (v.statusNote === 'เตรียมรับรถวันแรก') v.statusNote = 'ไฟฟ้า 100%';
     });

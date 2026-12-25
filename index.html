@@ -45,8 +45,8 @@
   <header class="sticky top-0 z-50 backdrop-blur-lg bg-slate-950/75 border-b border-white/10">
     <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0 flex-1">
-        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-base shadow-lg shrink-0"
-             style="background: var(--fab-gradient); color: #06101F;" aria-hidden="true">
+        <div id="app-logo" class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-base shadow-lg shrink-0 cursor-pointer select-none active:scale-95 transition-transform"
+             style="background: var(--fab-gradient); color: #06101F;" aria-label="K Smart Fleet">
           K
         </div>
         <div class="min-w-0 flex-1">
@@ -194,22 +194,33 @@
         </div>
       </div>
 
-      <!-- Radar Filter Controls -->
+      <!-- Nationwide 6-Region Corridor Filter Controls -->
       <div class="cockpit-card p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-bold">เรดาร์ทางหลวงสายใต้ — ชุมพร (ทล.4 / ทล.41)</h2>
-            <p class="text-[11px] text-slate-400">พิกัดศูนย์กลาง 10.2354, 99.0864 • ตู้ DC 120–360 kW & จุดกล้องความเร็ว</p>
+            <h2 class="text-sm font-bold">เครือข่ายสถานีชาร์จ EV ทั่วประเทศ (6 ภูมิภาค CBTAT)</h2>
+            <p class="text-[11px] text-slate-400">เส้นทางยุทธศาสตร์ 5,000 กม. • ตู้ DC 120–360 kW &amp; จุดเตือนความเร็ว</p>
           </div>
           <button id="btn-map-center-gps" type="button" class="btn-secondary text-xs px-3">
             📍 ตำแหน่งฉัน
           </button>
         </div>
 
+        <!-- Quick Region Filter Pills -->
+        <div id="map-region-chips" class="flex items-center space-x-2 overflow-x-auto no-scrollbar py-1 whitespace-nowrap">
+          <button type="button" class="filter-chip active" data-region="all">🇹🇭 ทั้งประเทศ</button>
+          <button type="button" class="filter-chip" data-region="south">🌴 ใต้</button>
+          <button type="button" class="filter-chip" data-region="north">🏔️ เหนือ</button>
+          <button type="button" class="filter-chip" data-region="isan">🌾 อีสาน</button>
+          <button type="button" class="filter-chip" data-region="east">🌊 ตะวันออก</button>
+          <button type="button" class="filter-chip" data-region="west-central">⛰️ ตะวันตก/กลาง</button>
+        </div>
+
+        <!-- Direction & Category Sub-Filters -->
         <div id="map-filter-chips" class="chip-row">
           <button type="button" class="filter-chip active" data-filter="all">🛰️ ทั้งหมด</button>
-          <button type="button" class="filter-chip" data-filter="upbound">⬆️ ขาขึ้น กทม.</button>
-          <button type="button" class="filter-chip" data-filter="downbound">⬇️ ขาล่อง ใต้</button>
+          <button type="button" class="filter-chip" data-filter="upbound">⬆️ ขาขึ้น</button>
+          <button type="button" class="filter-chip" data-filter="downbound">⬇️ ขาล่อง</button>
           <button type="button" class="filter-chip" data-filter="dc-high">⚡ DC 120–360 kW</button>
           <button type="button" class="filter-chip" data-filter="camera">📸 กล้องความเร็ว</button>
         </div>
@@ -931,6 +942,81 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 8: SECRET MASTER ADMIN PIN PROMPT (#modal-admin-pin — v1.7.0)
+       ======================================================================= -->
+  <div id="modal-admin-pin" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="admin-pin-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 id="admin-pin-title" class="text-base sm:text-lg font-extrabold text-amber-300">🔐 ยืนยันตัวตนเจ้าของระบบ (ครูไก่)</h3>
+          <p class="text-xs text-slate-400">กรอกรหัส PIN 4 หลักเพื่อเข้าสู่ศูนย์ควบคุมเครือข่าย CBT</p>
+        </div>
+        <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-admin-pin" aria-label="ปิดหน้าต่าง">✕</button>
+      </div>
+      <form id="form-admin-pin" class="space-y-3">
+        <div>
+          <label for="admin-pin-input" class="block text-xs font-semibold text-slate-300 mb-1">รหัส PIN 4 หลัก</label>
+          <input id="admin-pin-input" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required class="cockpit-input mono-nums text-center text-2xl tracking-[0.6em]" placeholder="••••" />
+          <p id="admin-pin-error" class="hidden text-xs text-red-400 font-semibold mt-1.5">รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง</p>
+        </div>
+        <button type="submit" class="btn-primary w-full text-sm">🔓 ยืนยันเข้าสู่ระบบผู้ดูแล</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 9: SECRET MASTER ADMIN TELEMETRY DASHBOARD (#modal-master-admin — v1.7.0)
+       ======================================================================= -->
+  <div id="modal-master-admin" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="master-admin-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span class="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 mb-1">
+            MASTER ADMIN • PRIVACY-FIRST TELEMETRY
+          </span>
+          <h3 id="master-admin-title" class="text-base sm:text-lg font-extrabold">🛡️ ศูนย์ติดตามภาพรวมเครือข่าย K Smart Fleet</h3>
+        </div>
+        <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-master-admin" aria-label="ปิดหน้าต่าง">✕</button>
+      </div>
+
+      <!-- 4 Aggregated Network Telemetry KPIs -->
+      <div id="admin-kpi-grid" class="grid grid-cols-2 gap-2.5">
+        <!-- Rendered dynamically by app.js -->
+      </div>
+
+      <!-- EV vs ICE Fleet Ratio Bar -->
+      <div id="admin-ratio-card" class="cockpit-subcard p-3.5 space-y-2">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Telemetry Sync Status & Controls -->
+      <div class="cockpit-subcard p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-slate-200">สถานะซิงก์ Telemetry แบบไม่ระบุตัวตน</div>
+            <div id="admin-sync-status" class="text-[11px] text-slate-400">พร้อมซิงก์ (ไม่เก็บทะเบียนหรือข้อมูลส่วนบุคคล)</div>
+          </div>
+          <button id="btn-admin-sync-now" type="button" class="btn-secondary text-xs px-3 shrink-0">
+            🔄 ซิงก์ตอนนี้
+          </button>
+        </div>
+        <div>
+          <label for="admin-endpoint-input" class="block text-[11px] text-slate-400 mb-1">Custom Serverless Endpoint (Cloudflare Worker / Supabase — ไม่บังคับ)</label>
+          <div class="flex gap-2">
+            <input id="admin-endpoint-input" type="url" class="cockpit-input text-xs flex-1" placeholder="https://your-worker.workers.dev/telemetry" />
+            <button id="btn-admin-save-endpoint" type="button" class="btn-secondary text-xs px-3 shrink-0">บันทึก</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export CBT Network Summary Report -->
+      <button id="btn-admin-export-cbt" type="button" class="btn-primary w-full text-sm">
+        📋 ส่งออกรายงานสรุปภาพรวมเครือข่าย CBT
+      </button>
     </div>
   </div>
 

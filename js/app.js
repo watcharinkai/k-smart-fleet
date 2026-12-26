@@ -46,7 +46,7 @@
       {
         id: 'nevo-q05-ultra',
         name: 'เจ้าสีหมอก',
-        nickname: 'ไพลินคู่ใจ',
+        nickname: '',
         fullModel: 'CHANGAN NEVO Q05 ULTRA',
         color: 'Starlight Grey',
         plate: 'Nevo Q05',
@@ -361,6 +361,7 @@
     data.appTitle = 'K Smart Fleet Hub';
     data.vehicles.forEach((v) => {
       if (v.id === 'nevo-q05-ultra' && v.name === 'Nevo Q05 Ultra') v.name = 'เจ้าสีหมอก';
+      if (v.id === 'nevo-q05-ultra' && v.nickname === 'ไพลินคู่ใจ') v.nickname = '';
       if (v.plate && (/0969|0906/i.test(v.plate) || v.plate === 'CHANGAN Q05')) v.plate = 'Nevo Q05';
       if (v.status === 'Day 1 Ready') v.status = 'พร้อมออกเดินทาง';
       if (v.statusNote === 'เตรียมรับรถวันแรก') v.statusNote = 'ไฟฟ้า 100%';
@@ -701,7 +702,7 @@
             <span class="shrink-0">${getVehicleSvgIcon(vehicle, 'lg')}</span>
             <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight min-w-0">
               ${escapeHtml(vehicle.name)}
-              <span class="text-sm font-medium text-slate-400">(${escapeHtml(vehicle.nickname || vehicle.color || '')})</span>
+              ${vehicle.nickname ? `<span class="text-sm font-medium text-slate-400">(${escapeHtml(vehicle.nickname)})</span>` : ''}
             </h2>
           </div>
           <p class="text-xs text-slate-300">${escapeHtml(vehicle.fullModel)} • ${escapeHtml(vehicle.statusNote || '')}</p>

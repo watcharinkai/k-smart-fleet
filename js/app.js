@@ -1321,7 +1321,10 @@
           </div>
         `;
 
-        window.L.marker([p.lat, p.lng], { icon }).bindPopup(popupHtml, { maxWidth: 295 }).addTo(markersLayer);
+        window.L.marker([p.lat, p.lng], { icon })
+          .bindTooltip(escapeHtml(p.name), { direction: 'top', offset: [0, -18], opacity: 1 })
+          .bindPopup(popupHtml, { maxWidth: 295 })
+          .addTo(markersLayer);
       });
     }
 

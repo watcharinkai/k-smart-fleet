@@ -197,7 +197,7 @@
               <span class="text-lg">⏱️</span>
               <h2 class="text-sm font-extrabold">นาฬิกานับถอยหลังชาร์จเร็ว DC 15 นาที</h2>
             </div>
-            <p class="text-[11px] text-slate-400">เจ้าสีหมอก (Nevo Q05 Ultra) รองรับ DC 162 kW (30–80% ใน 15 นาที)</p>
+            <p class="text-[11px] sm:text-xs font-medium text-slate-200 mt-0.5" style="color: #cbd5e1;">เจ้าสีหมอก (Nevo Q05 Ultra) รองรับ DC 162 kW (30–80% ใน 15 นาที)</p>
           </div>
           <div id="dc-timer-display" class="mono-nums text-3xl sm:text-4xl font-extrabold tracking-tight theme-text-primary">
             15:00
@@ -221,8 +221,8 @@
       <div class="cockpit-card p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-bold">เครือข่ายสถานีชาร์จ EV ครบ 77 จังหวัดทั่วไทย</h2>
-            <p class="text-[11px] text-slate-400">แตะจุดใดก็ได้บนแผนที่เพื่อค้นหาตู้ชาร์จรอบจุดนั้น • DC 120–360 kW</p>
+            <h2 class="text-sm font-bold text-slate-50">เครือข่ายสถานีชาร์จ EV ครบ 77 จังหวัดทั่วไทย</h2>
+            <p class="text-[11px] sm:text-xs font-medium text-blue-300 mt-0.5" style="color: #93c5fd;">แตะจุดใดก็ได้บนแผนที่เพื่อค้นหาตู้ชาร์จรอบจุดนั้น • DC 120–360 kW</p>
           </div>
           <button id="btn-map-center-gps" type="button" class="btn-secondary text-xs px-3">
             📍 ตำแหน่งฉัน
@@ -232,7 +232,7 @@
         <!-- Province / District Quick-Search Bar -->
         <div class="relative">
           <div class="flex gap-2">
-            <input id="map-province-search" type="search" autocomplete="off" class="cockpit-input text-sm flex-1" placeholder="🔍 พิมพ์ชื่อจังหวัดหรืออำเภอ... (เช่น ภูเก็ต, สตูล, น่าน, ปากบารา)" />
+            <input id="map-province-search" type="search" autocomplete="off" class="cockpit-input search-province-input text-sm flex-1 border-slate-700 text-slate-50 placeholder-slate-400" placeholder="🔍 พิมพ์ชื่อจังหวัดหรืออำเภอ... (เช่น ภูเก็ต, สตูล, น่าน, ปากบารา)" />
             <button id="btn-clear-province-search" type="button" class="hidden btn-secondary px-3 text-xs shrink-0" aria-label="ล้างคำค้นหา">✕</button>
           </div>
           <div id="map-province-results" class="hidden absolute left-0 right-0 mt-1.5 z-[600] max-h-60 overflow-y-auto rounded-2xl bg-slate-900/98 border border-sky-400/40 shadow-2xl divide-y divide-white/10"></div>

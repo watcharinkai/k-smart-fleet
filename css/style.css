@@ -119,7 +119,8 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  max-width: 100%;
+  width: 100%;
+  max-width: 100vw;
   overflow-x: clip;
   font-family: var(--font-sans);
   background: var(--bg-primary);
@@ -130,8 +131,10 @@ html, body {
 
 main,
 .tab-panel {
+  width: 100%;
   max-width: 100%;
   min-width: 0;
+  overflow-x: clip;
 }
 
 body {
@@ -605,22 +608,68 @@ body[data-theme="emerald"] {
   }
 }
 
+.leaflet-popup {
+  width: max-content !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+.leaflet-popup-pane {
+  z-index: 750 !important;
+}
+
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 650 !important;
+}
+
 .leaflet-popup-content-wrapper {
-  background: #0F172A;
-  color: #F8FAFC;
-  border: 1px solid rgba(56, 189, 248, 0.5);
-  border-radius: 14px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  width: max-content !important;
+  max-width: calc(100vw - 32px) !important;
+  background: #0b1329 !important; /* 100% Solid Deep Obsidian Navy - NO TRANSPARENCY */
+  color: #ffffff !important;
+  border: 2px solid #38bdf8 !important; /* Bright Neon Cyan Outline */
+  border-radius: 18px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85) !important;
+  padding: 12px !important;
+  opacity: 1 !important;
+  box-sizing: border-box !important;
+}
+
+.leaflet-popup-tip-container {
+  overflow: visible !important;
 }
 
 .leaflet-popup-tip {
-  background: #0F172A;
+  background: #0b1329 !important;
+  border: 1px solid #38bdf8 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65) !important;
+}
+
+.leaflet-popup-content {
+  margin: 6px 8px !important;
+  color: #ffffff !important;
+  font-family: var(--font-sans) !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  width: min(268px, calc(100vw - 80px)) !important;
+  max-width: calc(100vw - 80px) !important;
+  box-sizing: border-box !important;
+  overflow-wrap: break-word !important;
 }
 
 .leaflet-popup-close-button {
-  color: #e2e8f0 !important;
-  font-size: 20px !important;
-  font-weight: 700 !important;
+  color: #f8fafc !important;
+  background: #1e293b !important;
+  border: 1px solid rgba(56, 189, 248, 0.55) !important;
+  border-radius: 999px !important;
+  width: 30px !important;
+  height: 30px !important;
+  line-height: 28px !important;
+  top: 8px !important;
+  right: 8px !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  text-align: center !important;
 }
 
 /* High-Contrast Dark Cockpit Badge for Leaflet Station Tooltips (v1.8.5) */

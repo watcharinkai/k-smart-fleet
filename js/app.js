@@ -1166,21 +1166,21 @@
     });
 
     const popupHtml = `
-      <div style="min-width:235px;max-width:275px;font-family:'Prompt',sans-serif;line-height:1.45;">
-        <div style="font-weight:800;font-size:13px;color:#38BDF8;margin-bottom:4px;">📍 ค้นหาจุดชาร์จรัศมี ${radiusKm} กม.</div>
-        <div style="font-size:11px;color:#CBD5E1;margin-bottom:4px;">พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
-        <div style="font-size:11px;color:#34D399;font-weight:700;margin-bottom:8px;">
+      <div style="width:100%;box-sizing:border-box;font-family:'Prompt',sans-serif;line-height:1.5;color:#ffffff;">
+        <div style="font-weight:800;font-size:15px;color:#38bdf8;margin-bottom:4px;padding-right:24px;">📍 ค้นหาจุดชาร์จรัศมี ${radiusKm} กม.</div>
+        <div style="font-size:12px;color:#e2e8f0;margin-bottom:6px;">พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
+        <div style="background:#16203a;border:1px solid #334155;border-radius:12px;padding:8px 10px;font-size:13px;color:#6ee7b7;font-weight:700;margin-bottom:10px;">
           ${totalFound > 0 ? `พบจุดชาร์จในรัศมี ${totalFound} แห่ง` : 'ไม่พบในรัศมี — แสดง 3 สถานีหลักที่ใกล้ที่สุดด้านล่าง'}
-          ${statusNote ? `<div style="color:#94A3B8;font-weight:500;margin-top:2px;">${escapeHtml(statusNote)}</div>` : ''}
+          ${statusNote ? `<div style="color:#cbd5e1;font-size:11px;font-weight:500;margin-top:3px;">${escapeHtml(statusNote)}</div>` : ''}
         </div>
         <a href="${gmapsNearbyUrl}" target="_blank" rel="noopener noreferrer"
-           style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;background:linear-gradient(135deg,#10B981,#38BDF8);color:#06101F;font-weight:800;padding:8px 10px;border-radius:10px;text-decoration:none;font-size:12px;">
+           style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;background:linear-gradient(135deg,#10B981,#38BDF8);color:#06101F;font-weight:800;padding:10px 12px;border-radius:12px;text-decoration:none;font-size:13px;box-sizing:border-box;">
           🔍 ค้นหาจุดชาร์จรอบจุดนี้ใน Google Maps
         </a>
       </div>
     `;
 
-    const pin = window.L.marker([lat, lng], { icon: pinIcon }).bindPopup(popupHtml, { maxWidth: 290 }).addTo(tapSearchLayer);
+    const pin = window.L.marker([lat, lng], { icon: pinIcon }).bindPopup(popupHtml, { maxWidth: 320 }).addTo(tapSearchLayer);
     pin.openPopup();
 
     // Update status bar
@@ -1282,40 +1282,40 @@
         const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
         const popupHtml = isCam
           ? `
-          <div style="min-width:225px;max-width:270px;font-family:'Prompt',sans-serif;line-height:1.45;">
-            <div style="display:inline-block;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(239,68,68,0.22);color:#FCA5A5;border:1px solid rgba(239,68,68,0.45);margin-bottom:5px;">
-              📸 กล้องตรวจจับความเร็ว • ${escapeHtml(p.directionLabel)}
+          <div style="width:100%;box-sizing:border-box;font-family:'Prompt',sans-serif;line-height:1.5;color:#ffffff;">
+            <div style="display:inline-block;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;margin-bottom:6px;">
+              📸 กล้องความเร็ว • ${escapeHtml(p.directionLabel)}
             </div>
-            <div style="font-weight:800;font-size:13px;color:#F8FAFC;margin-bottom:3px;">${escapeHtml(p.name)}</div>
-            <div style="font-size:11px;color:#CBD5E1;margin-bottom:5px;">📍 ${escapeHtml(p.highway)}</div>
-            <div style="font-size:11px;color:#FCA5A5;font-weight:700;margin-bottom:5px;">จำกัดความเร็วสูงสุด: ${p.speedLimit} กม./ชม.</div>
-            <div style="font-size:11px;color:#94A3B8;margin-bottom:9px;">${escapeHtml(p.note)}</div>
+            <div style="font-weight:800;font-size:15px;color:#ffffff;margin-bottom:4px;padding-right:20px;">${escapeHtml(p.name)}</div>
+            <div style="font-size:12px;color:#e2e8f0;margin-bottom:6px;">📍 ${escapeHtml(p.highway)}</div>
+            <div style="background:#16203a;border:1px solid #ef4444;border-radius:10px;padding:7px 9px;font-size:13px;color:#fca5a5;font-weight:800;margin-bottom:6px;">จำกัดความเร็วสูงสุด: ${p.speedLimit} กม./ชม.</div>
+            <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">${escapeHtml(p.note)}</div>
             <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
-               style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;background:#38BDF8;color:#06101F;font-weight:800;padding:8px 10px;border-radius:10px;text-decoration:none;font-size:12px;">
+               style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;background:#38BDF8;color:#06101F;font-weight:800;padding:10px 12px;border-radius:12px;text-decoration:none;font-size:13px;box-sizing:border-box;">
               🧭 นำทางด้วย Google Maps
             </a>
           </div>
         `
           : `
-          <div style="min-width:240px;max-width:280px;font-family:'Prompt',sans-serif;line-height:1.45;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:6px;">
-              <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:${p.providerBadgeBg || '#0EA5E9'};color:#06101F;">
+          <div style="width:100%;box-sizing:border-box;font-family:'Prompt',sans-serif;line-height:1.5;color:#ffffff;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:7px;padding-right:24px;">
+              <span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:${p.providerBadgeBg || '#0EA5E9'};color:#06101F;">
                 ${escapeHtml(p.provider || 'DC Fast Charge')}
               </span>
-              <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,0.1);color:#E2E8F0;">
+              <span style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#1e293b;color:#f8fafc;border:1px solid #475569;">
                 ${escapeHtml(p.directionLabel)}
               </span>
             </div>
-            <div style="font-weight:800;font-size:13px;color:#F8FAFC;margin-bottom:3px;">${escapeHtml(p.name)}</div>
-            <div style="font-size:11px;color:#CBD5E1;margin-bottom:6px;">📍 ${escapeHtml(p.highway)}</div>
-            <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:7px 8px;margin-bottom:7px;font-size:11px;">
-              <div style="color:#E2E8F0;font-weight:700;margin-bottom:3px;">🔌 ${escapeHtml(p.chargerCount || p.connectors)}</div>
-              <div style="color:#38BDF8;font-weight:700;margin-bottom:3px;">⚡ ${escapeHtml(p.powerSpec || `กำลังไฟสูงสุด: ${p.powerKw} kW`)}</div>
-              <div style="color:#34D399;font-weight:600;">💰 ${escapeHtml(p.pricing || 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย')}</div>
+            <div style="font-weight:800;font-size:15px;color:#ffffff;margin-bottom:4px;">${escapeHtml(p.name)}</div>
+            <div style="font-size:12px;color:#e2e8f0;margin-bottom:8px;">📍 ${escapeHtml(p.highway)}</div>
+            <div style="background:#16203a;border:1px solid #334155;border-radius:12px;padding:9px 10px;margin-bottom:8px;font-size:12.5px;">
+              <div style="color:#ffffff;font-weight:700;margin-bottom:4px;">🔌 ${escapeHtml(p.chargerCount || p.connectors)}</div>
+              <div style="color:#7dd3fc;font-weight:700;margin-bottom:4px;">⚡ ${escapeHtml(p.powerSpec || `กำลังไฟสูงสุด: ${p.powerKw} kW`)}</div>
+              <div style="color:#6ee7b7;font-weight:700;">💰 ${escapeHtml(p.pricing || 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย')}</div>
             </div>
-            <div style="font-size:11px;color:#94A3B8;margin-bottom:9px;">${escapeHtml(p.note)}</div>
+            <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">${escapeHtml(p.note)}</div>
             <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
-               style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;background:linear-gradient(135deg,#10B981,#38BDF8);color:#06101F;font-weight:800;padding:9px 10px;border-radius:10px;text-decoration:none;font-size:12px;">
+               style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;background:linear-gradient(135deg,#10B981,#38BDF8);color:#06101F;font-weight:800;padding:10px 12px;border-radius:12px;text-decoration:none;font-size:13px;box-sizing:border-box;">
               🧭 นำทางด้วย Google Maps
             </a>
           </div>
@@ -1323,7 +1323,7 @@
 
         window.L.marker([p.lat, p.lng], { icon })
           .bindTooltip(escapeHtml(p.name), { direction: 'top', offset: [0, -18], opacity: 1 })
-          .bindPopup(popupHtml, { maxWidth: 295 })
+          .bindPopup(popupHtml, { maxWidth: 320 })
           .addTo(markersLayer);
       });
     }

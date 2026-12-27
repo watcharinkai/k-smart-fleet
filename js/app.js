@@ -1489,8 +1489,13 @@
     document.getElementById('ql-ev-mode-row').classList.toggle('hidden', !isEv);
     document.getElementById('ql-ev-fields').classList.toggle('hidden', !isEv);
     document.getElementById('ql-fuel-fields').classList.toggle('hidden', isEv);
+    document.getElementById('ql-charging-preset-row')?.classList.toggle('hidden', !isEv);
 
     if (isEv) {
+      syncPresetRatesUi();
+      const presetSel = document.getElementById('log-charging-source-preset');
+      if (presetSel) presetSel.value = 'public-station';
+      document.getElementById('ql-preset-hint')?.classList.add('hidden');
       setQuickLogMode('CHARGE');
       document.getElementById('ql-soc-before').value = '';
       document.getElementById('ql-soc-after').value = '';
@@ -1532,6 +1537,7 @@
     document.getElementById('btn-ql-mode-charge').classList.toggle('active', !isV2l);
     document.getElementById('btn-ql-mode-v2l').classList.toggle('active', isV2l);
     document.getElementById('ql-checkboxes-row').classList.toggle('hidden', isV2l);
+    document.getElementById('ql-charging-preset-row')?.classList.toggle('hidden', isV2l);
 
     const hint = document.getElementById('ql-ev-calc-hint');
     const vehicle = getActiveVehicle();
@@ -1541,6 +1547,135 @@
         ? `โหมดจ่ายไฟออก: ใส่ % แบตก่อน-หลัง (เช่น 80% → 65%) ระบบจะคำนวณ kWh ที่จ่ายออกให้จากแบต ${cap} kWh โดยไม่กระทบค่าเฉลี่ยขับขี่`
         : `คำนวณอัตโนมัติจากแบต ${vehicle.specs?.batteryChemistry || 'LFP'} ${cap} kWh (สามารถแก้ตัวเลขหน้าตู้ชาร์จจริงได้)`;
     }
+  }
+
+  // =========================================================================
+  // 8A-2. v1.8.7 HOMESTAY DUAL-METER & EMERGENCY ROADSIDE PRESETS
+  // =========================================================================
+  const PRESET_RATES_KEY = 'k_preset_rates';
+  const DEFAULT_PRESET_RATES = {
+    normal: 4.70,
+    touOffPeak: 2.65,
+    touOnPeak: 5.80,
+    emergency: 5.00
+  };
+
+  function loadPresetRates() {
+    try {
+      const raw = window.localStorage.getItem(PRESET_RATES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          normal: Number(parsed.normal) > 0 ? Number(parsed.normal) : DEFAULT_PRESET_RATES.normal,
+          touOffPeak: Number(parsed.touOffPeak) > 0 ? Number(parsed.touOffPeak) : DEFAULT_PRESET_RATES.touOffPeak,
+          touOnPeak: Number(parsed.touOnPeak) > 0 ? Number(parsed.touOnPeak) : DEFAULT_PRESET_RATES.touOnPeak,
+          emergency: Number(parsed.emergency) > 0 ? Number(parsed.emergency) : DEFAULT_PRESET_RATES.emergency
+        };
+      }
+    } catch (_) {}
+    return { ...DEFAULT_PRESET_RATES };
+  }
+
+  function savePresetRates(rates) {
+    try {
+      window.localStorage.setItem(PRESET_RATES_KEY, JSON.stringify(rates));
+    } catch (_) {}
+  }
+
+  function syncPresetRatesUi() {
+    const rates = loadPresetRates();
+
+    // 1. Update Settings tab inputs
+    const inNormal = document.getElementById('setting-rate-normal');
+    const inOff = document.getElementById('setting-rate-tou-offpeak');
+    const inOn = document.getElementById('setting-rate-tou-onpeak');
+    if (inNormal) inNormal.value = rates.normal.toFixed(2);
+    if (inOff) inOff.value = rates.touOffPeak.toFixed(2);
+    if (inOn) inOn.value = rates.touOnPeak.toFixed(2);
+
+    // 2. Sync Quick Log dropdown options & data-rate attributes
+    const sel = document.getElementById('log-charging-source-preset');
+    if (!sel) return;
+    const optNormal = sel.querySelector('option[value="homestay-normal"]');
+    const optOff = sel.querySelector('option[value="homestay-tou-offpeak"]');
+    const optOn = sel.querySelector('option[value="homestay-tou-onpeak"]');
+    const optEmerg = sel.querySelector('option[value="emergency-roadside"]');
+
+    if (optNormal) {
+      optNormal.dataset.rate = rates.normal.toFixed(2);
+      optNormal.textContent = `🏠 โฮมสเตย์ท้องตมใหญ่ - มิเตอร์ธรรมดา (${rates.normal.toFixed(2)} ฿/หน่วย)`;
+    }
+    if (optOff) {
+      optOff.dataset.rate = rates.touOffPeak.toFixed(2);
+      optOff.textContent = `🌙 โฮมสเตย์ท้องตมใหญ่ - TOU Off-Peak (${rates.touOffPeak.toFixed(2)} ฿/หน่วย)`;
+    }
+    if (optOn) {
+      optOn.dataset.rate = rates.touOnPeak.toFixed(2);
+      optOn.textContent = `☀️ โฮมสเตย์ท้องตมใหญ่ - TOU On-Peak (${rates.touOnPeak.toFixed(2)} ฿/หน่วย)`;
+    }
+    if (optEmerg) {
+      optEmerg.dataset.rate = rates.emergency.toFixed(2);
+    }
+  }
+
+  function applyChargingSourcePreset(presetVal) {
+    const sel = document.getElementById('log-charging-source-preset');
+    const opt = sel?.querySelector(`option[value="${presetVal}"]`);
+    const stationEl = document.getElementById('ql-station');
+    const rateEl = document.getElementById('ql-ev-unitprice');
+    const kwhEl = document.getElementById('ql-kwh');
+    const costEl = document.getElementById('ql-ev-cost');
+    const presetHint = document.getElementById('ql-preset-hint');
+
+    const isEmergency = presetVal === 'emergency-roadside';
+    presetHint?.classList.toggle('hidden', !isEmergency);
+
+    if (
+      presetVal === 'homestay-normal' ||
+      presetVal === 'homestay-tou-offpeak' ||
+      presetVal === 'homestay-tou-onpeak'
+    ) {
+      const rate = parseFloat(opt?.dataset?.rate || '4.70');
+      const loc = opt?.dataset?.location || 'โฮมสเตย์ท้องตมใหญ่';
+      if (stationEl) stationEl.value = loc;
+      if (rateEl) rateEl.value = rate.toFixed(2);
+      const kwh = parseFloat(kwhEl?.value);
+      if (!Number.isNaN(kwh) && kwh > 0 && costEl) {
+        costEl.value = (kwh * rate).toFixed(2);
+      }
+      return;
+    }
+
+    if (isEmergency) {
+      const rate = parseFloat(opt?.dataset?.rate || '5.00');
+      if (stationEl) stationEl.value = 'ชาร์จฉุกเฉินริมทาง';
+      if (rateEl) rateEl.value = rate.toFixed(2);
+      const kwh = parseFloat(kwhEl?.value);
+      const cost = parseFloat(costEl?.value);
+      if (!Number.isNaN(cost) && cost > 0 && !Number.isNaN(kwh) && kwh > 0 && rateEl) {
+        rateEl.value = (cost / kwh).toFixed(2);
+      } else if (!Number.isNaN(cost) && cost > 0 && rate > 0 && kwhEl) {
+        kwhEl.value = (cost / rate).toFixed(2);
+      } else if (!Number.isNaN(kwh) && kwh > 0 && costEl) {
+        costEl.value = (kwh * rate).toFixed(2);
+      }
+      return;
+    }
+
+    if (presetVal === 'public-station') {
+      if (rateEl) rateEl.value = (state.settings?.evDcAvgTariff || 7.5).toFixed(2);
+      const curSt = stationEl?.value || '';
+      if (curSt.startsWith('โฮมสเตย์ท้องตมใหญ่') || curSt === 'ชาร์จฉุกเฉินริมทาง') {
+        stationEl.value = '';
+      }
+      autoComputeEvCost('rate');
+    }
+  }
+
+  function hasSocPairEntered() {
+    const b = parseFloat(document.getElementById('ql-soc-before')?.value);
+    const a = parseFloat(document.getElementById('ql-soc-after')?.value);
+    return !Number.isNaN(b) && !Number.isNaN(a) && a > b;
   }
 
   function autoComputeEvKwh() {
@@ -1554,20 +1689,62 @@
       const deltaPct = mode === 'V2L' ? Math.max(0, before - after) : Math.max(0, after - before);
       const computedKwh = (cap * deltaPct) / 100;
       document.getElementById('ql-kwh').value = computedKwh.toFixed(2);
-      autoComputeEvCost();
+
+      const preset = document.getElementById('log-charging-source-preset')?.value || 'public-station';
+      const existingCost = parseFloat(document.getElementById('ql-ev-cost')?.value);
+      if (mode !== 'V2L' && preset === 'emergency-roadside' && !Number.isNaN(existingCost) && existingCost > 0 && computedKwh > 0) {
+        // Emergency roadside with flat fee + battery % gained -> derive effective rate (฿/kWh)
+        document.getElementById('ql-ev-unitprice').value = (existingCost / computedKwh).toFixed(2);
+      } else {
+        autoComputeEvCost('kwh');
+      }
     }
   }
 
-  function autoComputeEvCost() {
+  function autoComputeEvCost(source = 'kwh') {
     const mode = document.getElementById('ql-mode').value;
     if (mode === 'V2L') {
       document.getElementById('ql-ev-cost').value = '0';
       return;
     }
-    const kwh = parseFloat(document.getElementById('ql-kwh').value);
-    const price = parseFloat(document.getElementById('ql-ev-unitprice').value);
-    if (!Number.isNaN(kwh) && !Number.isNaN(price)) {
-      document.getElementById('ql-ev-cost').value = (kwh * price).toFixed(2);
+    const preset = document.getElementById('log-charging-source-preset')?.value || 'public-station';
+    const kwhEl = document.getElementById('ql-kwh');
+    const rateEl = document.getElementById('ql-ev-unitprice');
+    const costEl = document.getElementById('ql-ev-cost');
+
+    const kwh = parseFloat(kwhEl.value);
+    const rate = parseFloat(rateEl.value);
+    const cost = parseFloat(costEl.value);
+
+    if (source === 'cost') {
+      if (Number.isNaN(cost) || cost <= 0) return;
+      if (hasSocPairEntered() && !Number.isNaN(kwh) && kwh > 0) {
+        // Battery % gained is known -> derive effective rate (฿/kWh)
+        rateEl.value = (cost / kwh).toFixed(2);
+      } else if (preset === 'emergency-roadside' && !Number.isNaN(rate) && rate > 0) {
+        // Emergency flat-fee + rate -> derive kWh (e.g. 200 ฿ / 5 ฿ = 40.00 kWh)
+        kwhEl.value = (cost / rate).toFixed(2);
+      } else if (!Number.isNaN(kwh) && kwh > 0) {
+        // Standard reverse rate calculation when kWh is already entered
+        rateEl.value = (cost / kwh).toFixed(2);
+      } else if (!Number.isNaN(rate) && rate > 0) {
+        kwhEl.value = (cost / rate).toFixed(2);
+      }
+      return;
+    }
+
+    if (source === 'rate') {
+      if (!Number.isNaN(kwh) && kwh > 0 && !Number.isNaN(rate)) {
+        costEl.value = (kwh * rate).toFixed(2);
+      } else if (preset === 'emergency-roadside' && !Number.isNaN(cost) && cost > 0 && !Number.isNaN(rate) && rate > 0) {
+        kwhEl.value = (cost / rate).toFixed(2);
+      }
+      return;
+    }
+
+    // source === 'kwh'
+    if (!Number.isNaN(kwh) && kwh > 0 && !Number.isNaN(rate)) {
+      costEl.value = (kwh * rate).toFixed(2);
     }
   }
 
@@ -3309,15 +3486,40 @@
     // Quick Log Mode & Live Computations
     document.getElementById('btn-ql-mode-charge')?.addEventListener('click', () => setQuickLogMode('CHARGE'));
     document.getElementById('btn-ql-mode-v2l')?.addEventListener('click', () => setQuickLogMode('V2L'));
+    document.getElementById('log-charging-source-preset')?.addEventListener('change', (e) => {
+      applyChargingSourcePreset(e.target.value);
+    });
     document.getElementById('ql-soc-before')?.addEventListener('input', autoComputeEvKwh);
     document.getElementById('ql-soc-after')?.addEventListener('input', autoComputeEvKwh);
-    document.getElementById('ql-kwh')?.addEventListener('input', autoComputeEvCost);
-    document.getElementById('ql-ev-unitprice')?.addEventListener('input', autoComputeEvCost);
+    document.getElementById('ql-kwh')?.addEventListener('input', () => autoComputeEvCost('kwh'));
+    document.getElementById('ql-ev-unitprice')?.addEventListener('input', () => autoComputeEvCost('rate'));
+    document.getElementById('ql-ev-cost')?.addEventListener('input', () => autoComputeEvCost('cost'));
     document.getElementById('ql-liters')?.addEventListener('input', () => autoComputeFuelCost('liters'));
     document.getElementById('ql-fuel-price')?.addEventListener('input', () => autoComputeFuelCost('price'));
     document.getElementById('ql-fuel-cost')?.addEventListener('input', () => autoComputeFuelCost('cost'));
     document.getElementById('btn-ql-gps')?.addEventListener('click', detectGpsForStation);
     document.getElementById('form-quicklog')?.addEventListener('submit', handleQuickLogSubmit);
+
+    // v1.8.7 Customizable Homestay Electricity Rates Form (k_preset_rates)
+    document.getElementById('form-homestay-rates')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const normal = parseFloat(document.getElementById('setting-rate-normal')?.value);
+      const touOffPeak = parseFloat(document.getElementById('setting-rate-tou-offpeak')?.value);
+      const touOnPeak = parseFloat(document.getElementById('setting-rate-tou-onpeak')?.value);
+      if (Number.isNaN(normal) || Number.isNaN(touOffPeak) || Number.isNaN(touOnPeak)) {
+        showToast('กรุณากรอกอัตราค่าไฟให้ครบทุกช่อง', 'error');
+        return;
+      }
+      const cur = loadPresetRates();
+      savePresetRates({
+        normal,
+        touOffPeak,
+        touOnPeak,
+        emergency: cur.emergency || 5.0
+      });
+      syncPresetRatesUi();
+      showToast('บันทึกอัตราค่าไฟโฮมสเตย์ท้องตมใหญ่เรียบร้อยแล้วครับ 🏠⚡');
+    });
 
     // SOS Modal & GPS Copy
     document.getElementById('btn-open-sos')?.addEventListener('click', openSosModal);
@@ -4229,6 +4431,7 @@
     ensureFirstInstalledTimestamp();
     await loadInitialState();
     bindEvents();
+    syncPresetRatesUi();
     updateTimerDisplay();
     renderAll();
     if (isFirstRunNeedsOnboarding) {

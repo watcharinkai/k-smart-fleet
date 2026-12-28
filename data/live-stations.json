@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "2.0.0",
-  "updatedAt": "2026-12-28T08:29:14.383Z",
+  "schemaVersion": "2.0.2",
+  "updatedAt": "2026-12-28T09:12:22.065Z",
   "source": "OpenStreetMap Verified Real-World EV Corridor Feed",
   "stations": [
     {
@@ -23,7 +23,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานีชาร์จเร็ว PTT PluZ ในปั๊ม ปตท. อ.สวี (พิกัดจริง OSM)",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-elex-sawi3",
@@ -45,7 +45,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานี EleX by EGAT ปั๊ม PT สวี 3",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-elex-khunsarai",
@@ -58,7 +58,7 @@
       "name": "SKY EV Station คุณสาหร่าย ชุมพร (EleX by EGAT 240kW)",
       "operator": "EleX by EGAT",
       "powerKw": 240,
-      "stallsCount": 4,
+      "stallsCount": 8,
       "direction": "both",
       "highway": "ทล.4 ศูนย์ของฝากคุณสาหร่าย อ.ท่าแซะ จ.ชุมพร",
       "lat": 10.580631,
@@ -67,7 +67,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานีชาร์จเร็วพิเศษ 240 kW จุดพักรถคุณสาหร่าย (OSM node/14382853977)",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-pluz-thasae",
@@ -79,8 +79,8 @@
       "district": "ท่าแซะ",
       "name": "PTT Station ท่าแซะ (EV Station PluZ)",
       "operator": "PTT EV Station PluZ",
-      "powerKw": 120,
-      "stallsCount": 2,
+      "powerKw": 180,
+      "stallsCount": 10,
       "direction": "inbound",
       "highway": "ทล.4 อ.ท่าแซะ จ.ชุมพร",
       "lat": 10.695563,
@@ -89,7 +89,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานี PTT PluZ ริม ทล.4 อ.ท่าแซะ ก่อนขึ้นประจวบคีรีขันธ์",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-pea-thasae",
@@ -102,7 +102,7 @@
       "name": "PEA VOLTA บางจาก ท่าแซะ",
       "operator": "PEA VOLTA",
       "powerKw": 120,
-      "stallsCount": 2,
+      "stallsCount": null,
       "direction": "outbound",
       "highway": "ทล.4 อ.ท่าแซะ จ.ชุมพร",
       "lat": 10.678422,
@@ -111,7 +111,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานี PEA VOLTA ริม ทล.4 อ.ท่าแซะ (พิกัดจริง OSM)",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-spark-sp",
@@ -123,7 +123,7 @@
       "district": "เมืองชุมพร",
       "name": "บางจาก เอส.พี.ปิโตรเลียม ชุมพร (Spark EV)",
       "operator": "Spark EV",
-      "powerKw": 120,
+      "powerKw": 180,
       "stallsCount": 2,
       "direction": "outbound",
       "highway": "ทล.41 ปั๊มบางจาก เอส.พี.ปิโตรเลียม จ.ชุมพร",
@@ -133,7 +133,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานี Spark EV ปั๊มบางจาก เอส.พี.ปิโตรเลียม (OSM node/14398871516)",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-altervim-lotus",
@@ -145,7 +145,7 @@
       "district": "เมืองชุมพร",
       "name": "โลตัส ชุมพร (Altervim)",
       "operator": "Altervim Super Charge",
-      "powerKw": 160,
+      "powerKw": 150,
       "stallsCount": 2,
       "direction": "both",
       "highway": "ถ.เพชรเกษม โลตัส ชุมพร อ.เมือง จ.ชุมพร",
@@ -155,7 +155,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานี Altervim Super Charge สาขาโลตัส ชุมพร (OSM way/1222932258)",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-pea-muang",
@@ -168,7 +168,7 @@
       "name": "PEA VOLTA เมืองชุมพร",
       "operator": "PEA VOLTA",
       "powerKw": 120,
-      "stallsCount": 2,
+      "stallsCount": null,
       "direction": "both",
       "highway": "อ.เมือง จ.ชุมพร",
       "lat": 10.510899,
@@ -177,7 +177,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานี PEA VOLTA เขตเมืองชุมพร (OSM node/4411359189)",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-pluz-thungtako",
@@ -189,8 +189,8 @@
       "district": "ทุ่งตะโก",
       "name": "PTT Station ทุ่งตะโก (EV Station PluZ)",
       "operator": "PTT EV Station PluZ",
-      "powerKw": 120,
-      "stallsCount": 2,
+      "powerKw": 180,
+      "stallsCount": 8,
       "direction": "outbound",
       "highway": "ทล.41 อ.ทุ่งตะโก จ.ชุมพร",
       "lat": 10.144982,
@@ -199,7 +199,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานี PTT PluZ อ.ทุ่งตะโก ริม ทล.41 (OSM way/1037279711)",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-elex-thungtako1",
@@ -212,7 +212,7 @@
       "name": "PT ทุ่งตะโก 1 (EleX by EGAT)",
       "operator": "EleX by EGAT",
       "powerKw": 120,
-      "stallsCount": 2,
+      "stallsCount": null,
       "direction": "inbound",
       "highway": "ทล.41 ปั๊ม PT ทุ่งตะโก 1 จ.ชุมพร",
       "lat": 10.131248,
@@ -221,7 +221,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานี EleX by EGAT ปั๊ม PT ทุ่งตะโก 1",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-pea-lamae",
@@ -234,7 +234,7 @@
       "name": "PEA VOLTA บางจาก ละแม",
       "operator": "PEA VOLTA",
       "powerKw": 120,
-      "stallsCount": 2,
+      "stallsCount": null,
       "direction": "outbound",
       "highway": "ทล.41 ปั๊มบางจาก อ.ละแม จ.ชุมพร",
       "lat": 9.774392,
@@ -243,7 +243,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานี PEA VOLTA ปั๊มบางจาก อ.ละแม (OSM way/1339880320)",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-pluz-langsuan",
@@ -256,7 +256,7 @@
       "name": "PTT Station จิงโจ้ หลังสวน (EV Station PluZ)",
       "operator": "PTT EV Station PluZ",
       "powerKw": 120,
-      "stallsCount": 2,
+      "stallsCount": null,
       "direction": "outbound",
       "highway": "ทล.41 อ.หลังสวน จ.ชุมพร",
       "lat": 9.913466,
@@ -265,7 +265,7 @@
       "source": "osm",
       "roaming": true,
       "note": "สถานี PTT PluZ ปตท.จิงโจ้ หลังสวน (OSM way/1262846025)",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     },
     {
       "id": "osm-cpn-tesla-pathio",
@@ -287,7 +287,7 @@
       "source": "osm",
       "roaming": false,
       "note": "สถานีชาร์จเร็วพิเศษ 250 kW (OSM node/8737756391)",
-      "updatedAt": "2026-12-28T08:29:14.383Z"
+      "updatedAt": "2026-12-28T09:12:22.065Z"
     }
   ]
 }

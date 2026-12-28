@@ -1095,6 +1095,8 @@
   // =========================================================================
   const LIVE_STATIONS_CACHE_KEY = 'k_live_stations_cache';
   const LIVE_STATIONS_SYNCED_AT_KEY = 'k_live_stations_synced_at';
+  const LIVE_STATIONS_SCHEMA_KEY = 'k_live_stations_schema';
+  const LIVE_STATIONS_SCHEMA_VERSION = '2.0.2';
   const CUSTOM_STATIONS_KEY = 'k_custom_stations';
   let hasAutoSyncedLiveStations = false;
   let selectedStationId = null;
@@ -1239,13 +1241,69 @@
     showToast(`ลบจุดเตือน "${target.name}" เรียบร้อยแล้ว`, 'info');
   }
 
+  function parseVerifiedStallsCount(val) {
+    if (val === null || val === undefined || val === '') return null;
+    if (typeof val === 'number') {
+      return Number.isInteger(val) && val > 0 && val <= 100 ? val : null;
+    }
+    const s = String(val).trim();
+    if (!/^\d+$/.test(s)) return null;
+    const n = parseInt(s, 10);
+    return n > 0 && n <= 100 ? n : null;
+  }
+
+  function extractOsmConnectorCount(tags) {
+    if (!tags || typeof tags !== 'object') return null;
+    const parseSocketInt = (v) => {
+      const n = parseVerifiedStallsCount(v);
+      // Reject common wattage typos accidentally typed into socket tags (e.g. 50, 120, 150)
+      return n !== null && n <= 40 ? n : null;
+    };
+    const dcKeys = [
+      'socket:type2_combo',
+      'socket:ccs2',
+      'socket:chademo',
+      'socket:tesla_supercharger_ccs',
+      'socket:tesla_supercharger'
+    ];
+    let dcSum = 0;
+    let hasDc = false;
+    for (const k of dcKeys) {
+      const n = parseSocketInt(tags[k]);
+      if (n !== null) {
+        dcSum += n;
+        hasDc = true;
+      }
+    }
+    const acType2 = parseSocketInt(tags['socket:type2']);
+    if (hasDc) return dcSum + (acType2 || 0);
+    const cap = parseVerifiedStallsCount(tags.capacity);
+    if (cap !== null) return cap;
+    if (acType2 !== null) return acType2;
+    return null;
+  }
+
+  function buildStallCountBadgeHtml(station, size = 'sheet') {
+    const count = parseVerifiedStallsCount(station?.stallsCount);
+    if (!count) return '';
+    const sizeCls = size === 'card' ? 'text-[10px] px-2 py-0.5' : 'text-[11px] px-2.5 py-0.5';
+    const multiCls = count >= 4 ? ' stall-badge-multi' : '';
+    return `<span class="stall-badge${multiCls} ${sizeCls} tabular-nums">🔌 ${count} หัว</span>`;
+  }
+
   function loadLiveStationsCache() {
     try {
+      const schemaVer = window.localStorage.getItem(LIVE_STATIONS_SCHEMA_KEY);
+      if (schemaVer !== LIVE_STATIONS_SCHEMA_VERSION) {
+        // v2.0.2: Purge stale pre-v2.0.2 cached live feed so verified stallsCount from stations77.js/live-stations.json takes effect cleanly
+        window.localStorage.removeItem(LIVE_STATIONS_CACHE_KEY);
+        return [];
+      }
       const raw = window.localStorage.getItem(LIVE_STATIONS_CACHE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          // v2.0.0: Keep ONLY coordVerified OSM entries (purges all pre-v2 unverified entries)
+          // v2.0.0+: Keep ONLY coordVerified OSM entries
           const cleaned = parsed.filter((s) => s && s.coordVerified === true && !/PEA VOLTA\s*สวี/i.test(String(s.name || '')));
           if (cleaned.length !== parsed.length) {
             window.localStorage.setItem(LIVE_STATIONS_CACHE_KEY, JSON.stringify(cleaned));
@@ -1260,6 +1318,7 @@
   function saveLiveStationsCache(list, syncedAtIso) {
     try {
       window.localStorage.setItem(LIVE_STATIONS_CACHE_KEY, JSON.stringify(list));
+      window.localStorage.setItem(LIVE_STATIONS_SCHEMA_KEY, LIVE_STATIONS_SCHEMA_VERSION);
       if (syncedAtIso) {
         window.localStorage.setItem(LIVE_STATIONS_SYNCED_AT_KEY, syncedAtIso);
       }
@@ -1304,10 +1363,10 @@
     const op = raw.operator || raw.provider || 'DC Fast Charge';
     const opMeta = getOperatorStyleMeta(op);
     const powerKw = Number(raw.powerKw) || 120;
-    const stallsCount = Number(raw.stallsCount) || 2;
+    // v2.0.2 Strict Data Integrity: NEVER invent, guess, or multiply stallsCount
+    const stallsCount = parseVerifiedStallsCount(raw.stallsCount);
     const direction = normalizeDirection(raw.direction);
     const region = raw.region || 'central';
-    const plugs = stallsCount * 2;
     return {
       id: String(raw.id || `live-${Date.now()}`),
       type: 'charger',
@@ -1324,7 +1383,7 @@
       corridors: Array.isArray(raw.corridors) && raw.corridors.length ? raw.corridors : [region],
       regionLabel: REGION_BADGE_LABELS[region] || '🌐 สถานีชาร์จ',
       direction,
-      directionLabel: raw.directionLabel || DIRECTION_LABELS[direction] || 'เข้าได้สองฝั่ง',
+      directionLabel: raw.directionLabel || DIRECTION_LABELS[direction] || '⇅ สองฝั่ง',
       highway: raw.highway || `${raw.province ? `จ.${raw.province}` : ''} (${Number(raw.lat).toFixed(6)}, ${Number(raw.lng).toFixed(6)})`,
       lat: Number(Number(raw.lat).toFixed(6)),
       lng: Number(Number(raw.lng).toFixed(6)),
@@ -1335,8 +1394,8 @@
       operatorFill: opMeta.fill,
       providerBadgeBg: LIVE_OPERATOR_COLORS[op] || opMeta.badgeBg,
       powerKw,
-      stallsCount: plugs,
-      chargerCount: `${plugs} หัว CCS2`,
+      stallsCount,
+      chargerCount: stallsCount ? `${stallsCount} หัว` : '',
       fastHeroTag: `⚡ DC ${powerKw} kW`,
       isRoaming: raw.roaming !== false,
       roamingTag: '🌐 Roaming',
@@ -1349,7 +1408,7 @@
     const op = raw.operator || raw.provider || 'อื่นๆ';
     const opMeta = getOperatorStyleMeta(op);
     const powerKw = Number(raw.powerKw) || 120;
-    const stallsCount = Number(raw.stallsCount) || 2;
+    const stallsCount = parseVerifiedStallsCount(raw.stallsCount);
     const direction = normalizeDirection(raw.direction);
     const observedNote = (raw.promoRateText || raw.note || '').trim();
     return {
@@ -1379,7 +1438,7 @@
       providerBadgeBg: LIVE_OPERATOR_COLORS[op] || '#F59E0B',
       powerKw,
       stallsCount,
-      chargerCount: `${stallsCount} หัว CCS2`,
+      chargerCount: stallsCount ? `${stallsCount} หัว` : '',
       fastHeroTag: `⚡ ${powerKw >= 30 ? 'DC' : 'AC'} ${powerKw} kW`,
       promoRateText: observedNote,
       isRoaming: false,
@@ -1534,7 +1593,7 @@
     if (dirEl) dirEl.value = prefill.direction || 'both';
     if (latEl) latEl.value = Number.isFinite(Number(prefill.lat)) ? Number(prefill.lat).toFixed(5) : '';
     if (lngEl) lngEl.value = Number.isFinite(Number(prefill.lng)) ? Number(prefill.lng).toFixed(5) : '';
-    if (stallsEl) stallsEl.value = prefill.stallsCount || 4;
+    if (stallsEl) stallsEl.value = parseVerifiedStallsCount(prefill.stallsCount) || '';
     if (powerEl) powerEl.value = prefill.powerKw || 180;
     if (promoEl) promoEl.value = prefill.promoRateText || prefill.note || '';
 
@@ -1562,7 +1621,7 @@
     const direction = document.getElementById('cs-direction')?.value || 'both';
     const lat = parseFloat(document.getElementById('cs-lat')?.value);
     const lng = parseFloat(document.getElementById('cs-lng')?.value);
-    const stallsCount = Math.max(1, parseInt(document.getElementById('cs-stalls')?.value, 10) || 2);
+    const stallsCount = parseVerifiedStallsCount(document.getElementById('cs-stalls')?.value);
     const powerKw = Math.max(7, parseInt(document.getElementById('cs-power')?.value, 10) || 120);
     const promoRateText = document.getElementById('cs-promo')?.value.trim() || '';
 
@@ -1648,10 +1707,12 @@
           return false;
         }
       }
-      // 2. Category / Direction / Fast-Hub filter
+      // 2. Category / Direction / Fast-Hub / Multi-Stall filter
       const normDir = normalizeDirection(p.direction);
       if (currentMapFilter === 'fast-hub' || currentMapFilter === 'promo-mega' || currentMapFilter === 'dc-high') {
         if (!(p.kind === 'charger' && ((Number(p.powerKw) || 0) >= 120 || p.isCustom === true))) return false;
+      } else if (currentMapFilter === 'multi-stall') {
+        if (!(p.kind === 'charger' && Number(p.stallsCount) >= 4)) return false;
       } else if (currentMapFilter === 'inbound' || currentMapFilter === 'upbound') {
         if (!(normDir === 'inbound' || normDir === 'both')) return false;
       } else if (currentMapFilter === 'outbound' || currentMapFilter === 'downbound') {
@@ -1705,6 +1766,8 @@
           const tags = el.tags || {};
           const op = tags.operator || tags.brand || 'OSM EV Charger';
           const name = tags.name || `${op} (จุดชาร์จใกล้เคียง)`;
+          const verifiedStalls = extractOsmConnectorCount(tags);
+          const parsedPower = parseInt(tags['socket:type2_combo:output'] || tags['socket:ccs2:output'] || tags.maxpower || '120', 10) || 120;
           return {
             id: `osm-${el.id}`,
             region: 'osm',
@@ -1713,22 +1776,21 @@
             district: tags['addr:district'] || '',
             kind: 'charger',
             source: 'osm',
+            coordVerified: true,
             isOverpass: true,
             name,
+            operator: op,
             provider: op,
             providerBadgeBg: '#10B981',
-            direction: 'upbound',
-            directionLabel: 'พบจากแผนที่สด',
-            powerKw: parseInt(tags['socket:type2_combo:output'] || tags.maxpower || '120', 10) || 120,
-            chargerCount: `ความจุ: ${tags.capacity || '1–2'} ช่องชาร์จ (${tags['socket:type2_combo'] ? 'CCS2' : 'EV Socket'})`,
-            powerSpec: tags['socket:type2_combo:output']
-              ? `กำลังไฟ: ${tags['socket:type2_combo:output']}`
-              : 'จุดชาร์จ EV บน OpenStreetMap (ตรวจสอบหัวชาร์จก่อนเข้า)',
-            pricing: 'อัตราค่าบริการตามผู้ให้บริการหน้าตู้',
-            highway: tags['addr:street'] || `พิกัด ${el.lat.toFixed(4)}, ${el.lon.toFixed(4)}`,
+            direction: 'both',
+            directionLabel: '⇅ สองฝั่ง',
+            powerKw: parsedPower,
+            stallsCount: verifiedStalls,
+            chargerCount: verifiedStalls ? `${verifiedStalls} หัว` : '',
+            highway: tags['addr:street'] || `${el.lat.toFixed(5)}, ${el.lon.toFixed(5)}`,
             lat: el.lat,
             lng: el.lon,
-            note: 'ข้อมูลค้นหาสดผ่าน Overpass API (OpenStreetMap)'
+            note: ''
           };
         });
       return { ok: true, items };
@@ -1801,6 +1863,7 @@
       const tariffWarning = !userCustomRate && tariff.warning ? tariff.warning : '';
       const dirText = DIRECTION_LABELS[normalizeDirection(p.direction)] || '⇅ สองฝั่ง';
       const powerBadge = `⚡ ${(Number(p.powerKw) || 120) >= 30 ? 'DC' : 'AC'} ${p.powerKw || 120} kW`;
+      const stallBadge = buildStallCountBadgeHtml(p, 'sheet');
 
       const customBadge = isCustom
         ? `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ ปักเอง</span>`
@@ -1829,6 +1892,7 @@
             ${providerBadge}
             ${dirBadge}
             <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-950 text-sky-200 border border-sky-400/70">${escapeHtml(powerBadge)}</span>
+            ${stallBadge}
             ${roamingBadge}
           </div>
           <h3 class="text-base font-extrabold text-white leading-snug">${escapeHtml(p.name)}</h3>
@@ -2146,6 +2210,7 @@
         const tariffWarning = !userCustomRate && tariff && tariff.warning ? tariff.warning : '';
         const dirText = DIRECTION_LABELS[normalizeDirection(p.direction)] || '⇅ สองฝั่ง';
         const powerBadge = `⚡ ${(Number(p.powerKw) || 120) >= 30 ? 'DC' : 'AC'} ${p.powerKw || 120} kW`;
+        const stallBadge = !isCam ? buildStallCountBadgeHtml(p, 'card') : '';
         const distPill =
           typeof p.distanceKm === 'number'
             ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 tabular-nums">${p.distanceKm.toFixed(1)} กม.</span>`
@@ -2155,6 +2220,7 @@
              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200">${escapeHtml(dirText)}</span>`
           : `${isCustom ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ ปักเอง</span>` : ''}${distPill}<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#38BDF8'};">${escapeHtml(p.provider || 'EV')}</span>
              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40">${escapeHtml(powerBadge)}</span>
+             ${stallBadge}
              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200">${escapeHtml(dirText)}</span>
              ${!isCustom && p.isRoaming === true ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40">🌐 Roaming</span>` : ''}`;
 
@@ -6059,6 +6125,9 @@
     OFFICIAL_TARIFFS,
     getOfficialTariffInfo,
     getStationGoogleMapsUrl,
+    parseVerifiedStallsCount,
+    extractOsmConnectorCount,
+    buildStallCountBadgeHtml,
     loadLiveStationsCache,
     saveLiveStationsCache,
     loadCustomStations,

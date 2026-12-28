@@ -33,9 +33,9 @@ window.SmartFleetStations77 = (() => {
   };
 
   const DIR_LABELS = {
-    inbound: 'ขาขึ้น กทม.',
-    outbound: 'ขาล่อง ใต้',
-    both: 'เข้าได้สองฝั่ง'
+    inbound: '▲ ขาขึ้น',
+    outbound: '▼ ขาล่อง',
+    both: '⇅ สองฝั่ง'
   };
 
   function st(id, region, province, district, name, provider, powerKw, stalls, direction, highway, lat, lng, note, extraRegions = []) {
@@ -62,14 +62,14 @@ window.SmartFleetStations77 = (() => {
       operatorFill: pStyle.bg,
       providerBadgeBg: pStyle.badgeBg,
       isRoaming: Boolean(pStyle.roaming),
-      roamingTag: 'เครือข่าย Roaming Hub (ใช้แอปหลักร่วมได้)',
-      fastHeroTag: `ตู้ชาร์จเร็วกระแสตรง (DC Fast Charge • ${powerKw} kW)`,
+      roamingTag: '🌐 Roaming',
+      fastHeroTag: `⚡ DC ${powerKw} kW`,
       direction: normDir,
-      directionLabel: DIR_LABELS[normDir] || 'เข้าได้สองฝั่ง',
+      directionLabel: DIR_LABELS[normDir] || '⇅ สองฝั่ง',
       powerKw,
       stallsCount: plugs,
-      chargerCount: `ตู้ชาร์จ DC ${stalls} ตู้ (${plugs} หัวชาร์จ CCS2)`,
-      connectors: `${stalls} ตู้ DC • ${plugs}× CCS2 (${powerKw} kW)`,
+      chargerCount: `${plugs} หัว CCS2`,
+      connectors: `${plugs}× CCS2 (${powerKw} kW)`,
       highway,
       lat: Number(lat.toFixed(6)),
       lng: Number(lng.toFixed(6)),
@@ -82,7 +82,7 @@ window.SmartFleetStations77 = (() => {
     return {
       ...c,
       regionLabel: rMeta.label,
-      directionLabel: DIR_LABELS[c.direction] || 'ตรวจจับสองฝั่ง'
+      directionLabel: DIR_LABELS[c.direction] || '⇅ สองฝั่ง'
     };
   }
 

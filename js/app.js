@@ -816,44 +816,39 @@
       }
     });
 
-    // 2. KPI Grid
+    // 2. KPI Grid (v2.0.1 Glanceable 1.45rem values)
     const kpiGrid = document.getElementById('home-kpi-grid');
-    const cpkText = metrics.costPerKm !== null ? `฿${metrics.costPerKm.toFixed(2)}` : isEv ? '~฿0.82*' : '—';
+    const cpkText = metrics.costPerKm !== null ? `฿${metrics.costPerKm.toFixed(2)}` : isEv ? '~฿0.82' : '—';
     const effText = metrics.avgEfficiency !== null ? metrics.avgEfficiency.toFixed(2) : '—';
-    const effSub =
-      metrics.avgEfficiency !== null
-        ? `${metrics.unitLabel} (เฉลี่ย)`
-        : isEv
-        ? 'รอข้อมูลชาร์จเต็มถังรอบถัดไป'
-        : 'รอข้อมูลเติมเต็มถังรอบถัดไป';
+    const effSub = metrics.avgEfficiency !== null ? metrics.unitLabel : 'รอชาร์จเต็มรอบ';
 
     kpiGrid.innerHTML = `
       <div class="cockpit-card p-3.5">
-        <div class="text-[11px] text-slate-400 font-semibold">ต้นทุนต่อกิโลเมตร</div>
-        <div class="mono-nums text-2xl font-extrabold theme-text-primary mt-1">${cpkText}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${metrics.costPerKm !== null ? 'บาท/กม. (จริง)' : 'ประมาณการ EV'}</div>
+        <div class="text-[11px] text-slate-400 font-semibold">💰 บาท/กม.</div>
+        <div class="mono-nums text-[1.5rem] sm:text-2xl font-extrabold theme-text-primary mt-1">${cpkText}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${metrics.costPerKm !== null ? 'จริง' : 'ประมาณ'}</div>
       </div>
 
       <div class="cockpit-card p-3.5">
-        <div class="text-[11px] text-slate-400 font-semibold">อัตราสิ้นเปลืองเฉลี่ย</div>
-        <div class="mono-nums text-2xl font-extrabold theme-text-secondary mt-1">${effText}</div>
+        <div class="text-[11px] text-slate-400 font-semibold">⚡ อัตราสิ้นเปลือง</div>
+        <div class="mono-nums text-[1.5rem] sm:text-2xl font-extrabold theme-text-secondary mt-1">${effText}</div>
         <div class="text-[11px] text-slate-400 mt-0.5">${effSub}</div>
       </div>
 
       <div class="cockpit-card p-3.5">
-        <div class="text-[11px] text-slate-400 font-semibold">${isEv ? 'จ่ายไฟออกสะสม' : 'อายุประจำการ'}</div>
-        <div class="mono-nums text-2xl font-extrabold text-slate-100 mt-1">
+        <div class="text-[11px] text-slate-400 font-semibold">${isEv ? '🔌 จ่ายไฟออก' : '🛡️ อายุรถ'}</div>
+        <div class="mono-nums text-[1.5rem] sm:text-2xl font-extrabold text-slate-100 mt-1">
           ${isEv ? `${metrics.totalV2lKwh.toFixed(1)}` : `${Math.max(1, new Date().getFullYear() - (vehicle.year || 2006) + 1)} ปี`}
         </div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${isEv ? `kWh (${metrics.v2lCount} ครั้ง)` : 'จดทะเบียน 2549 (4WD)'}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${isEv ? `kWh (${metrics.v2lCount} ครั้ง)` : '4WD'}</div>
       </div>
 
       <div class="cockpit-card p-3.5">
-        <div class="text-[11px] text-slate-400 font-semibold">${isEv ? 'ลดคาร์บอน CO₂' : 'ค่าเชื้อเพลิงที่จดไว้'}</div>
-        <div class="mono-nums text-2xl font-extrabold text-emerald-300 mt-1">
+        <div class="text-[11px] text-slate-400 font-semibold">${isEv ? '🌱 ลดคาร์บอน' : '⛽ ค่าน้ำมัน'}</div>
+        <div class="mono-nums text-[1.5rem] sm:text-2xl font-extrabold text-emerald-300 mt-1">
           ${isEv ? `${formatNum(co2.kgCO2e, 1)}` : `฿${formatNum(metrics.totalCostAll, 0)}`}
         </div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${isEv ? 'kgCO₂e (0.15/กม.)' : `${metrics.driveLogCount} บิลในระบบ`}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${isEv ? 'kgCO₂e' : `${metrics.driveLogCount} บิล`}</div>
       </div>
     `;
 
@@ -877,10 +872,7 @@
 
       paceCard.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-extrabold">🛡️ ระบบรักษาสิทธิ์ประกันแบตเตอรี่</h2>
-            <p class="text-[11px] text-slate-400">เป้าหมายการรักษาสิทธิ์รับประกันแบตเตอรี่ (${formatNum(pace.annualLimit)} กม./ปี)</p>
-          </div>
+          <h2 class="text-sm font-extrabold">🛡️ โควตาประกัน ${formatNum(pace.annualLimit)} กม.</h2>
           <span class="text-xs font-bold px-3 py-1 rounded-full ${badgeClass}">
             ${pace.badgeText}
           </span>
@@ -1130,33 +1122,24 @@
   };
 
   // =========================================================================
-  // 7A. v1.9.3 VERIFIED OFFICIAL EV OPERATOR TARIFFS ENGINE (Zero Mock Rates)
+  // 7A. v2.0.1 GLANCEABLE ICON-FIRST OFFICIAL EV TARIFFS (Zero Verbose Boilerplate)
   // =========================================================================
   const OFFICIAL_TARIFFS = {
     peaVolta: (kw) => {
-      if (kw < 50) return { label: 'Off-Peak 4.90 ฿ / On-Peak 5.90 ฿/หน่วย', warning: '' };
-      if (kw < 300) return { label: 'Off-Peak 5.90 ฿ / On-Peak 6.90 ฿/หน่วย', warning: '' };
-      return { label: 'Off-Peak 6.90 ฿ / On-Peak 7.90 ฿/หน่วย', warning: '' };
+      if (kw < 50) return { label: '🌙 4.90฿ | ☀️ 5.90฿', warning: '' };
+      if (kw < 300) return { label: '🌙 5.90฿ | ☀️ 6.90฿', warning: '' };
+      return { label: '🌙 6.90฿ | ☀️ 7.90฿', warning: '' };
     },
     pttPluz: (kw) => ({
-      label: kw <= 180 ? 'Off-Peak 6.10 ฿ / On-Peak 7.40 ฿/หน่วย' : 'Off-Peak 6.60 ฿ / On-Peak 7.90 ฿/หน่วย',
-      warning: '⚠️ มีค่าจอดแช่ 10 ฿/นาที หลังชาร์จเต็มเกิน 3 นาที'
+      label: kw <= 180 ? '🌙 6.10฿ | ☀️ 7.40฿' : '🌙 6.60฿ | ☀️ 7.90฿',
+      warning: '⏱️ จอดแช่ 10฿/น.'
     }),
-    elexEgat: (station) => {
-      const text = `${station?.name || ''} ${station?.highway || ''}`;
-      const isEgatSite = station?.isEgatSite === true || /กฟผ\.|สำนักงานใหญ่|เขื่อน|โรงไฟฟ้า/i.test(text);
-      return {
-        label: isEgatSite
-          ? 'พื้นที่ กฟผ. 6.50 ฿/หน่วย (คงที่ทั้งวัน)'
-          : 'พื้นที่ กฟผ. 6.50 ฿ / สถานีพันธมิตร PT & ห้าง 7.50 ฿/หน่วย (คงที่ทั้งวัน)',
-        warning: ''
-      };
-    },
-    altervim: () => ({ label: '7.50 ฿/หน่วย (คงที่ตลอด 24 ชม.)', warning: '' }),
-    meaEv: () => ({ label: '7.50 ฿/หน่วย (คงที่ตลอด 24 ชม.)', warning: '' }),
-    eaAnywhere: () => ({ label: 'เริ่มต้น 7.08 ฿/หน่วย', warning: '' }),
-    sparkEv: () => ({ label: 'เรตปกติ 7.90 ฿/หน่วย (สมาชิก S.MILES ลดตามระดับ ~5.92–7.26 ฿)', warning: '' }),
-    fallback: () => ({ label: 'ตรวจสอบเรตล่าสุดในแอปผู้ให้บริการ', warning: '' })
+    elexEgat: () => ({ label: '💰 6.50–7.50฿', warning: '' }),
+    altervim: () => ({ label: '💰 7.50฿', warning: '' }),
+    meaEv: () => ({ label: '💰 7.50฿', warning: '' }),
+    eaAnywhere: () => ({ label: '💰 7.08฿+', warning: '' }),
+    sparkEv: () => ({ label: '💰 5.92–7.90฿', warning: '' }),
+    fallback: () => ({ label: '', warning: '' })
   };
 
   function getOfficialTariffInfo(station) {
@@ -1234,15 +1217,15 @@
       regionLabel: '📸 ปักเอง',
       province: raw.province || '',
       district: '',
-      name: raw.name || `จุดเตือนความเร็ว ${speedLimit} กม./ชม.`,
+      name: raw.name || `กล้อง ${speedLimit}`,
       direction: dir,
-      directionLabel: dir === 'inbound' ? 'ขาขึ้น กทม.' : dir === 'outbound' ? 'ขาล่อง ใต้' : 'ตรวจจับสองฝั่ง',
+      directionLabel: dir === 'inbound' ? '▲ ขาขึ้น' : dir === 'outbound' ? '▼ ขาล่อง' : '⇅ สองฝั่ง',
       speedLimit,
       headingDeg,
-      highway: `พิกัด ${Number(raw.lat).toFixed(6)}, ${Number(raw.lng).toFixed(6)}${headingDeg !== null ? ` • มุมเลน ${headingDeg}°` : ''}`,
+      highway: `${Number(raw.lat).toFixed(5)}, ${Number(raw.lng).toFixed(5)}`,
       lat: Number(Number(raw.lat).toFixed(6)),
       lng: Number(Number(raw.lng).toFixed(6)),
-      note: `จุดเตือนจำกัดความเร็ว ${speedLimit} กม./ชม. ที่ผู้ใช้บันทึกเอง`
+      note: ''
     };
   }
 
@@ -1301,11 +1284,11 @@
   }
 
   const DIRECTION_LABELS = {
-    both: 'เข้าได้สองฝั่ง',
-    inbound: 'ขาขึ้น กทม.',
-    outbound: 'ขาล่อง ใต้',
-    upbound: 'ขาขึ้น กทม.',
-    downbound: 'ขาล่อง ใต้'
+    both: '⇅ สองฝั่ง',
+    inbound: '▲ ขาขึ้น',
+    outbound: '▼ ขาล่อง',
+    upbound: '▲ ขาขึ้น',
+    downbound: '▼ ขาล่อง'
   };
 
   const REGION_BADGE_LABELS = {
@@ -1353,11 +1336,11 @@
       providerBadgeBg: LIVE_OPERATOR_COLORS[op] || opMeta.badgeBg,
       powerKw,
       stallsCount: plugs,
-      chargerCount: `ตู้ชาร์จ DC ${stallsCount} ตู้ (${plugs} หัวชาร์จ CCS2)`,
-      fastHeroTag: `ตู้ชาร์จเร็วกระแสตรง (DC Fast Charge • ${powerKw} kW)`,
+      chargerCount: `${plugs} หัว CCS2`,
+      fastHeroTag: `⚡ DC ${powerKw} kW`,
       isRoaming: raw.roaming !== false,
-      roamingTag: 'เครือข่าย Roaming Hub (ใช้แอปหลักร่วมได้)',
-      note: raw.note || '',
+      roamingTag: '🌐 Roaming',
+      note: '',
       updatedAt: raw.updatedAt || new Date().toISOString()
     };
   }
@@ -1377,15 +1360,15 @@
       coordVerified: true,
       isCustom: true,
       isLiveFeed: false,
-      name: raw.name || 'จุดชาร์จที่บันทึกเอง',
+      name: raw.name || 'หมุดปักเอง',
       province: raw.province || '',
       district: raw.district || '',
       region: raw.region || 'custom',
       corridors: ['south', 'north', 'isan', 'east', 'west', 'central', 'custom'],
-      regionLabel: '⭐ หมุดบันทึกเอง',
+      regionLabel: '⭐ ปักเอง',
       direction,
-      directionLabel: DIRECTION_LABELS[direction] || 'เข้าได้สองฝั่ง',
-      highway: raw.highway || `พิกัด ${Number(raw.lat).toFixed(6)}, ${Number(raw.lng).toFixed(6)}`,
+      directionLabel: DIRECTION_LABELS[direction] || '⇅ สองฝั่ง',
+      highway: raw.highway || `${Number(raw.lat).toFixed(5)}, ${Number(raw.lng).toFixed(5)}`,
       lat: Number(Number(raw.lat).toFixed(6)),
       lng: Number(Number(raw.lng).toFixed(6)),
       operator: op,
@@ -1396,12 +1379,12 @@
       providerBadgeBg: LIVE_OPERATOR_COLORS[op] || '#F59E0B',
       powerKw,
       stallsCount,
-      chargerCount: `${stallsCount} หัวชาร์จ CCS2`,
-      fastHeroTag: `ตู้ชาร์จเร็วกระแสตรง (DC Fast Charge • ${powerKw} kW)`,
+      chargerCount: `${stallsCount} หัว CCS2`,
+      fastHeroTag: `⚡ ${powerKw >= 30 ? 'DC' : 'AC'} ${powerKw} kW`,
       promoRateText: observedNote,
-      isRoaming: true,
-      roamingTag: 'หมุดสถานีส่วนตัว (สำรองลง JSON ได้)',
-      note: observedNote || 'บันทึกจุดชาร์จด้วยตนเองบน K Smart Fleet',
+      isRoaming: false,
+      roamingTag: '',
+      note: observedNote,
       updatedAt: raw.updatedAt || new Date().toISOString()
     };
   }
@@ -1472,16 +1455,18 @@
     if (statusEl) {
       if (extraNote) {
         statusEl.textContent = extraNote;
+        statusEl.classList.remove('hidden');
       } else if (syncedAt && liveList.length > 0) {
-        statusEl.textContent = `อัปเดตล่าสุด: ${formatSyncRelativeLabel(syncedAt)} • ⚡ ${liveList.length} สถานีอัปเดตสด`;
+        statusEl.textContent = '✓ ล่าสุด';
+        statusEl.classList.remove('hidden');
       } else {
-        statusEl.textContent = 'อัปเดตล่าสุด: กดปุ่มด้านบนเพื่อซิงก์สถานีชาร์จล่าสุด';
+        statusEl.classList.add('hidden');
       }
     }
 
     if (customBadge) {
       if (customList.length > 0) {
-        customBadge.textContent = `⭐ หมุดเอง ${customList.length} จุด`;
+        customBadge.textContent = `⭐ ${customList.length}`;
         customBadge.classList.remove('hidden');
       } else {
         customBadge.classList.add('hidden');
@@ -1494,40 +1479,34 @@
     const origText = btn ? btn.textContent : '';
     if (btn) {
       btn.disabled = true;
-      btn.textContent = '⏳ กำลังซิงก์สถานี...';
+      btn.textContent = '⏳ ซิงก์...';
     }
-    updateLiveSyncStatusUi('กำลังดึงข้อมูลสถานีชาร์จล่าสุด...');
 
     try {
       const res = await fetch(`./data/live-stations.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const payload = await res.json();
       const stations = Array.isArray(payload?.stations) ? payload.stations : Array.isArray(payload) ? payload : [];
-      if (stations.length === 0) throw new Error('ไม่พบรายการสถานีในฟีด');
+      if (stations.length === 0) throw new Error('EMPTY');
 
       const nowIso = new Date().toISOString();
       saveLiveStationsCache(stations, nowIso);
       hasAutoSyncedLiveStations = true;
-      updateLiveSyncStatusUi();
+      updateLiveSyncStatusUi('✓ ล่าสุด');
       renderRadarPoints();
       if (!silent) {
-        showToast(`⚡ อัปเดตสำเร็จ! โหลดสถานีชาร์จตรวจสอบแล้ว ${stations.length} แห่ง`, 'success');
+        showToast(`✓ ซิงก์สถานีแล้ว (${stations.length})`, 'success');
       }
       return { ok: true, count: stations.length };
     } catch (_) {
       const cached = loadLiveStationsCache();
-      if (cached.length > 0) {
-        updateLiveSyncStatusUi(`โหมดออฟไลน์ • ใช้แคชล่าสุด (${cached.length} สถานี)`);
-        if (!silent) showToast(`ใช้ออฟไลน์แคชล่าสุด (${cached.length} สถานี)`, 'info');
-      } else {
-        updateLiveSyncStatusUi('โหมดออฟไลน์ • ใช้ฐานข้อมูล 77 จังหวัดในเครื่อง');
-        if (!silent) showToast('ไม่สามารถเชื่อมต่อฟีดสดได้ ใช้ข้อมูลในเครื่องแทนครับ', 'warning');
-      }
+      updateLiveSyncStatusUi(cached.length > 0 ? '✓ แคช' : '');
+      if (!silent) showToast('โหมดออฟไลน์', 'warning');
       return { ok: false, count: cached.length };
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = origText || '🔄 อัปเดตสถานีชาร์จล่าสุด';
+        btn.textContent = origText || '🔄 ซิงก์';
       }
     }
   }
@@ -1793,27 +1772,25 @@
     const gmapsUrl = getStationGoogleMapsUrl(p);
 
     if (isCam) {
-      const noteTrimmed = (p.note || '').trim();
       const deleteCamHtml = p.isCustomCamera
-        ? `<button type="button" data-delete-custom-camera="${escapeHtml(p.id)}" class="btn-danger w-full text-xs">🗑️ ลบจุดเตือนความเร็วนี้</button>`
+        ? `<button type="button" data-delete-custom-camera="${escapeHtml(p.id)}" class="btn-danger w-full text-xs">🗑️ ลบ</button>`
         : '';
       body.innerHTML = `
-        <div class="space-y-2.5 pr-10">
+        <div class="space-y-1.5 pr-10">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-red-900/90 text-red-200 border border-red-500">
-              📸 กล้องความเร็ว • ${escapeHtml(p.directionLabel)}
+              📸 จำกัด ${p.speedLimit || 90}
+            </span>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-100 border border-slate-600">
+              ${escapeHtml(DIRECTION_LABELS[normalizeDirection(p.direction)] || '⇅ สองฝั่ง')}
             </span>
           </div>
           <h3 class="text-base font-extrabold text-white leading-snug">${escapeHtml(p.name)}</h3>
-          <p class="text-xs text-slate-300 leading-relaxed">📍 ${escapeHtml(p.highway)}</p>
+          <p class="text-xs text-slate-400">📍 ${escapeHtml(p.highway)}</p>
         </div>
-        <div class="rounded-xl bg-[#16203a] border border-red-500/70 px-3 py-2.5 text-sm font-extrabold text-red-300">
-          จำกัดความเร็วสูงสุด: ${p.speedLimit} กม./ชม.${Number.isFinite(p.headingDeg) ? ` • ทิศเลน ${p.headingDeg}°` : ''}
-        </div>
-        ${noteTrimmed ? `<p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(noteTrimmed)}</p>` : ''}
         <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
-           class="btn-primary w-full text-sm no-underline">
-          🧭 นำทางด้วย Google Maps
+           class="btn-primary sheet-nav-cta w-full no-underline">
+          🧭 นำทาง
         </a>
         ${deleteCamHtml}
       `;
@@ -1822,21 +1799,25 @@
       const userCustomRate = isCustom ? (p.promoRateText || '').trim() : '';
       const displayTariffText = userCustomRate || tariff.label;
       const tariffWarning = !userCustomRate && tariff.warning ? tariff.warning : '';
-      const noteTrimmed = (p.note || '').trim();
-      const showNote = Boolean(noteTrimmed && noteTrimmed !== displayTariffText);
+      const dirText = DIRECTION_LABELS[normalizeDirection(p.direction)] || '⇅ สองฝั่ง';
+      const powerBadge = `⚡ ${(Number(p.powerKw) || 120) >= 30 ? 'DC' : 'AC'} ${p.powerKw || 120} kW`;
 
       const customBadge = isCustom
-        ? `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ หมุดบันทึกเอง</span>`
+        ? `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ ปักเอง</span>`
         : '';
-      const providerBadge = `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#0EA5E9'};">${escapeHtml(p.provider || 'DC Fast Charge')}</span>`;
-      const dirBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-100 border border-slate-600">${escapeHtml(p.directionLabel)}</span>`;
+      const providerBadge = `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#0EA5E9'};">${escapeHtml(p.provider || 'EV')}</span>`;
+      const dirBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-100 border border-slate-600">${escapeHtml(dirText)}</span>`;
+      const roamingBadge =
+        !isCustom && p.isRoaming === true
+          ? `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-950/90 text-indigo-200 border border-indigo-400/60">🌐 Roaming</span>`
+          : '';
       const customActionsHtml = isCustom
         ? `<div class="grid grid-cols-2 gap-2.5 pt-1">
              <button type="button" data-edit-custom-station="${escapeHtml(p.id)}" class="btn-secondary text-xs border-amber-400/50 text-amber-200">
                ✏️ แก้ไข
              </button>
              <button type="button" data-delete-custom-station="${escapeHtml(p.id)}" class="btn-danger text-xs">
-               🗑️ ลบหมุดนี้
+               🗑️ ลบ
              </button>
            </div>`
         : '';
@@ -1847,40 +1828,33 @@
             ${customBadge}
             ${providerBadge}
             ${dirBadge}
+            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-950 text-sky-200 border border-sky-400/70">${escapeHtml(powerBadge)}</span>
+            ${roamingBadge}
           </div>
           <h3 class="text-base font-extrabold text-white leading-snug">${escapeHtml(p.name)}</h3>
-          <p class="text-xs text-slate-300 leading-relaxed">📍 ${escapeHtml(p.highway)}</p>
+          <p class="text-xs text-slate-400">📍 ${escapeHtml(p.highway)}</p>
         </div>
 
-        <div class="space-y-2">
-          <div class="rounded-xl px-3 py-1.5 text-xs font-extrabold bg-sky-950/90 text-sky-200 border border-sky-400/70 leading-snug">
-            ⚡ ตู้ชาร์จเร็วกระแสตรง (DC Fast Charge • ${p.powerKw || 120} kW)
-          </div>
-          <div class="rounded-xl px-3 py-2 text-xs font-bold bg-emerald-950/85 text-emerald-200 border border-emerald-500/70 leading-snug space-y-1">
-            <div>${isCustom && userCustomRate ? '📝 บันทึกผู้ใช้:' : '⚡ เรตค่าไฟประกาศทางการ:'} ${escapeHtml(displayTariffText)}</div>
-            ${tariffWarning ? `<div class="text-[11px] text-amber-300 font-semibold">${escapeHtml(tariffWarning)}</div>` : ''}
-          </div>
-          ${
-            !isCustom && p.isRoaming !== false
-              ? `<div class="rounded-xl px-3 py-1.5 text-xs font-bold bg-indigo-950/85 text-indigo-200 border border-indigo-400/70 leading-snug">
-                   🌐 ${escapeHtml(p.roamingTag || 'เครือข่าย Roaming Hub (ใช้แอปหลักร่วมได้)')}
-                 </div>`
-              : ''
-          }
-        </div>
-
-        <div class="rounded-xl bg-[#16203a] border border-slate-700 px-3 py-2.5 space-y-1 text-xs">
-          <div class="font-bold text-white">🔌 ${escapeHtml(p.chargerCount || p.connectors || `${p.stallsCount || 2} หัวชาร์จ CCS2`)}</div>
-          ${showNote ? `<div class="text-slate-300 leading-relaxed">${escapeHtml(noteTrimmed)}</div>` : ''}
-        </div>
-
-        <p class="text-[11px] text-slate-400 leading-snug px-0.5">
-          ℹ️ อ้างอิงเรตประกาศทางการ • โปรโมชันรายเดือนโปรดตรวจสอบในแอปค่ายก่อนชาร์จ
-        </p>
+        ${
+          displayTariffText || tariffWarning
+            ? `<div class="flex flex-wrap items-center gap-2">
+                 ${
+                   displayTariffText
+                     ? `<span class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-950/90 text-emerald-200 border border-emerald-500/70">${escapeHtml(displayTariffText)}</span>`
+                     : ''
+                 }
+                 ${
+                   tariffWarning
+                     ? `<span class="inline-flex items-center px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-950/90 text-amber-300 border border-amber-500/70">${escapeHtml(tariffWarning)}</span>`
+                     : ''
+                 }
+               </div>`
+            : ''
+        }
 
         <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
-           class="btn-primary w-full text-sm no-underline">
-          🧭 นำทางด้วย Google Maps
+           class="btn-primary sheet-nav-cta w-full no-underline">
+          🧭 นำทาง
         </a>
         ${customActionsHtml}
       `;
@@ -1903,39 +1877,29 @@
     highlightSelectedMarker(null);
 
     body.innerHTML = `
-      <div class="space-y-1.5 pr-10">
-        <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/50">
-          📍 ค้นหารอบพิกัดที่แตะ
-        </div>
-        <h3 class="text-base font-extrabold text-white leading-snug">ค้นหาจุดชาร์จรัศมี ${radiusKm} กม.</h3>
-        <p class="text-xs text-slate-300 mono-nums">พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
-      </div>
-
-      <div class="rounded-xl bg-[#16203a] border border-slate-700 px-3 py-2.5 space-y-1">
-        <div class="text-xs font-extrabold text-emerald-300">
-          ${totalFound > 0 ? `พบจุดชาร์จในรัศมี ${totalFound} แห่ง (แสดงด้านล่าง)` : 'ไม่พบในรัศมี — แสดง 3 สถานีหลักที่ใกล้ที่สุดด้านล่าง'}
-        </div>
-        ${statusNote ? `<div class="text-[11px] text-slate-300">${escapeHtml(statusNote)}</div>` : ''}
+      <div class="space-y-1 pr-10">
+        <h3 class="text-base font-extrabold text-white leading-snug">🔍 รัศมี ${radiusKm} กม. (${totalFound} จุด)</h3>
+        <p class="text-xs text-slate-400 mono-nums">${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
       </div>
 
       <div class="grid grid-cols-2 gap-2">
         <button type="button" class="sheet-radius-btn ${radiusKm === 5 ? 'btn-primary' : 'btn-secondary'} text-xs" data-sheet-radius-km="5">
-          รัศมี 5 กม.
+          🔍 รัศมี 5 กม.
         </button>
         <button type="button" class="sheet-radius-btn ${radiusKm === 10 ? 'btn-primary' : 'btn-secondary'} text-xs" data-sheet-radius-km="10">
-          รัศมี 10 กม.
+          🔍 10 กม.
         </button>
       </div>
 
-      <div class="space-y-2">
-        <button type="button" data-pin-custom-lat="${lat.toFixed(5)}" data-pin-custom-lng="${lng.toFixed(5)}"
-                class="w-full min-h-[48px] rounded-2xl font-extrabold text-sm text-slate-950 flex items-center justify-center gap-2 border-none cursor-pointer"
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" data-pin-custom-lat="${lat.toFixed(6)}" data-pin-custom-lng="${lng.toFixed(6)}"
+                class="min-h-[48px] rounded-2xl font-extrabold text-xs text-slate-950 flex items-center justify-center gap-1.5 border-none cursor-pointer"
                 style="background: linear-gradient(135deg, #F59E0B, #FBBF24);">
-          📌 บันทึกจุดนี้เป็นสถานีชาร์จ
+          📌 +ปักจุดนี้
         </button>
         <a href="${gmapsNearbyUrl}" target="_blank" rel="noopener noreferrer"
-           class="btn-primary w-full text-sm no-underline">
-          🔍 ค้นหารอบจุดนี้ใน Google Maps
+           class="btn-primary text-xs no-underline">
+          🗺️ Google Maps
         </a>
       </div>
     `;
@@ -2174,74 +2138,59 @@
     listEl.innerHTML = points
       .map((p) => {
         const isCam = p.kind === 'camera';
-        const isCustom = p.isCustom === true;
+        const isCustom = p.isCustom === true && !isCam;
         const gmapsUrl = getStationGoogleMapsUrl(p);
         const tariff = !isCam ? getOfficialTariffInfo(p) : null;
         const userCustomRate = isCustom ? (p.promoRateText || '').trim() : '';
+        const displayTariffText = userCustomRate || (tariff ? tariff.label : '');
+        const tariffWarning = !userCustomRate && tariff && tariff.warning ? tariff.warning : '';
+        const dirText = DIRECTION_LABELS[normalizeDirection(p.direction)] || '⇅ สองฝั่ง';
+        const powerBadge = `⚡ ${(Number(p.powerKw) || 120) >= 30 ? 'DC' : 'AC'} ${p.powerKw || 120} kW`;
         const distPill =
           typeof p.distanceKm === 'number'
-            ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 tabular-nums">📏 ${p.distanceKm.toFixed(1)} กม.</span>`
+            ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 tabular-nums">${p.distanceKm.toFixed(1)} กม.</span>`
             : '';
-        const regionPill = isCustom
-          ? `<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ หมุดบันทึกเอง</span>`
-          : p.regionLabel
-          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-slate-200 border border-white/15">${escapeHtml(p.regionLabel)}</span>`
-          : '';
         const badgeHtml = isCam
-          ? `${regionPill}${distPill}<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40">📸 จำกัด ${p.speedLimit} กม./ชม.</span>`
-          : `${regionPill}${distPill}<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#38BDF8'};">${escapeHtml(p.provider || 'DC Charge')}</span>
-             <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-               p.direction === 'upbound'
-                 ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
-                 : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-             }">⚡ ${p.powerKw} kW • ${p.directionLabel}</span>`;
+          ? `${distPill}<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40">📸 จำกัด ${p.speedLimit || 90}</span>
+             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200">${escapeHtml(dirText)}</span>`
+          : `${isCustom ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ ปักเอง</span>` : ''}${distPill}<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#38BDF8'};">${escapeHtml(p.provider || 'EV')}</span>
+             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40">${escapeHtml(powerBadge)}</span>
+             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200">${escapeHtml(dirText)}</span>
+             ${!isCustom && p.isRoaming === true ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40">🌐 Roaming</span>` : ''}`;
 
         return `
-          <div class="cockpit-subcard p-3.5 flex flex-col justify-between gap-3 ${isCustom ? 'border-amber-400/45' : ''}">
+          <div class="cockpit-subcard p-3 flex flex-col justify-between gap-2.5 ${isCustom ? 'border-amber-400/45' : ''}">
             <div class="space-y-1.5">
               <div class="flex flex-wrap items-center gap-1.5">
                 ${badgeHtml}
               </div>
               <h4 class="text-sm font-bold text-slate-100 leading-snug">${escapeHtml(p.name)}</h4>
-              <p class="text-[11px] text-slate-400">📍 ${escapeHtml(p.highway)}</p>
               ${
-                !isCam
-                  ? `<div class="rounded-xl bg-black/25 border border-white/10 p-2.5 space-y-1 text-[11px]">
-                       <div class="text-slate-100 font-semibold">🔌 ${escapeHtml(p.chargerCount || p.connectors)}</div>
-                       <div class="text-sky-300 font-semibold">⚡ ตู้ชาร์จเร็วกระแสตรง (DC Fast Charge • ${p.powerKw || 120} kW)</div>
-                       <div class="text-emerald-300 font-semibold">${isCustom && userCustomRate ? '📝' : '⚡'} ${escapeHtml(userCustomRate || tariff.label)}</div>
-                       ${
-                         !userCustomRate && tariff.warning
-                           ? `<div class="text-amber-300 font-semibold">${escapeHtml(tariff.warning)}</div>`
-                           : ''
-                       }
-                       ${
-                         !isCustom && p.isRoaming !== false
-                           ? `<div class="text-indigo-300 font-semibold">🌐 ${escapeHtml(p.roamingTag || 'เครือข่าย Roaming Hub (ใช้แอปหลักร่วมได้)')}</div>`
-                           : ''
-                       }
+                !isCam && (displayTariffText || tariffWarning)
+                  ? `<div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                       ${displayTariffText ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-950/90 text-emerald-300 border border-emerald-500/40 font-bold">${escapeHtml(displayTariffText)}</span>` : ''}
+                       ${tariffWarning ? `<span class="px-2 py-0.5 rounded-lg bg-amber-950/90 text-amber-300 border border-amber-500/40 font-bold">${escapeHtml(tariffWarning)}</span>` : ''}
                      </div>`
                   : ''
               }
-              ${p.note ? `<p class="text-[11px] text-slate-300">${escapeHtml(p.note)}</p>` : ''}
             </div>
             <div class="space-y-2">
               <div class="flex gap-2">
                 <button type="button" class="btn-secondary text-xs px-3 shrink-0" data-focus-pin="${p.lat},${p.lng}" data-focus-id="${escapeHtml(p.id)}">
-                  🎯 ดูบนแผนที่
+                  🎯 แผนที่
                 </button>
                 <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="touch-btn btn-primary text-xs flex-1 no-underline">
-                  🧭 นำทางด้วย Google Maps
+                  🧭 นำทาง
                 </a>
               </div>
               ${
                 isCustom
                   ? `<div class="grid grid-cols-2 gap-2">
                        <button type="button" class="btn-secondary text-xs px-2.5 border-amber-400/40 text-amber-200" data-edit-custom-station="${escapeHtml(p.id)}">
-                         ✏️ แก้ไขหมุด
+                         ✏️ แก้ไข
                        </button>
                        <button type="button" class="btn-danger text-xs px-2.5" data-delete-custom-station="${escapeHtml(p.id)}">
-                         🗑️ ลบหมุดนี้
+                         🗑️ ลบ
                        </button>
                      </div>`
                   : ''
@@ -2384,15 +2333,20 @@
     } catch (_) {}
   }
 
+  function formatThaiSpeedAlertText(distanceM, speedLimit) {
+    const dist = Math.max(50, Math.round(Number(distanceM) || copilotAlertDistanceM || 500));
+    const limit = Number(speedLimit) || 90;
+    return `ข้างหน้า ${dist} เมตร จำกัดความเร็ว ${limit}`;
+  }
+
   function speakThaiSpeedAlert(distanceM, speedLimit) {
     try {
       if (!('speechSynthesis' in window)) return;
-      const roundedDist = Math.max(50, Math.round(distanceM / 50) * 50);
-      const text = `ข้างหน้า ${roundedDist} เมตร เขตจำกัดความเร็ว ${speedLimit} กิโลเมตรต่อชั่วโมง`;
+      const text = formatThaiSpeedAlertText(distanceM, speedLimit);
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'th-TH';
-      utter.rate = 1.02;
+      utter.rate = 1.05;
       window.speechSynthesis.speak(utter);
     } catch (_) {}
   }
@@ -2413,15 +2367,13 @@
   function renderCoPilotBanner(camera, distanceM) {
     const banner = document.getElementById('copilot-alert-banner');
     const titleEl = document.getElementById('copilot-alert-title');
-    const detailEl = document.getElementById('copilot-alert-detail');
     const limitEl = document.getElementById('copilot-alert-limit');
     if (!banner) return;
     if (!camera) {
       banner.classList.add('hidden');
       return;
     }
-    if (titleEl) titleEl.textContent = `📸 ข้างหน้า ${distanceM} เมตร • ${camera.name}`;
-    if (detailEl) detailEl.textContent = `เขตจำกัดความเร็ว ${camera.speedLimit} กม./ชม. (${camera.directionLabel || ''})`;
+    if (titleEl) titleEl.textContent = `⚠️ ${distanceM}ม. • จำกัด ${camera.speedLimit || 90}`;
     if (limitEl) limitEl.textContent = String(camera.speedLimit || 90);
     banner.classList.remove('hidden');
   }
@@ -2477,7 +2429,7 @@
         renderCoPilotBanner(res.matchedCamera, res.distanceM);
         if (res.shouldSpeak) {
           playSpeedAlertChime();
-          speakThaiSpeedAlert(res.distanceM, res.matchedCamera.speedLimit || 90);
+          speakThaiSpeedAlert(copilotAlertDistanceM, res.matchedCamera.speedLimit || 90);
         }
       } else {
         renderCoPilotBanner(null, null);
@@ -5058,42 +5010,108 @@
       });
     });
 
-    // Map Filters, Operator Chips & Center GPS
-    document.querySelectorAll('#map-filter-chips .filter-chip').forEach((chip) => {
+    // Map Filters, Unified Operator Chips & Center GPS
+    document.querySelectorAll('#map-filter-chips .filter-chip[data-filter]').forEach((chip) => {
       chip.addEventListener('click', () => {
         currentMapFilter = chip.dataset.filter;
-        document.querySelectorAll('#map-filter-chips .filter-chip').forEach((c) => {
+        if (currentMapFilter === 'all') {
+          currentMapRegion = 'all';
+          currentMapOperator = 'all';
+          currentProvinceFilter = '';
+          const pIn = document.getElementById('map-province-search');
+          if (pIn) pIn.value = '';
+          document.getElementById('btn-clear-province-search')?.classList.add('hidden');
+          document.querySelectorAll('#map-region-chips .filter-chip').forEach((c) => {
+            c.classList.toggle('active', c.dataset.region === 'all');
+          });
+          document.querySelectorAll('.op-chip').forEach((c) => {
+            c.classList.toggle('active', c.dataset.op === 'all');
+          });
+        }
+        document.querySelectorAll('#map-filter-chips .filter-chip[data-filter]').forEach((c) => {
           c.classList.toggle('active', c === chip);
         });
         renderRadarPoints();
       });
     });
 
-    document.querySelectorAll('#map-operator-chips .op-chip').forEach((chip) => {
+    document.querySelectorAll('.op-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         currentMapOperator = chip.dataset.op || 'all';
-        document.querySelectorAll('#map-operator-chips .op-chip').forEach((c) => {
+        document.querySelectorAll('.op-chip').forEach((c) => {
           c.classList.toggle('active', c === chip);
         });
         renderRadarPoints();
       });
     });
 
-    // v2.0.0 Co-Pilot Safety Bar, Legend Toggle, Custom Speed Camera, Follow Mode & Range Ring
+    // Quick-Log v2.0.1 Preset Pills & Voice Input (🎙️ พูดจด)
+    document.querySelectorAll('[data-ql-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.qlPreset;
+        const sel = document.getElementById('log-charging-source-preset');
+        if (sel) {
+          sel.value = key;
+          applyChargingSourcePreset(key);
+        }
+        document.querySelectorAll('[data-ql-preset]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+      });
+    });
+
+    document.getElementById('btn-voice-quicklog')?.addEventListener('click', () => {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('เบราว์เซอร์นี้ไม่รองรับการพิมพ์ด้วยเสียง', 'warning');
+        return;
+      }
+      try {
+        const rec = new SpeechRec();
+        rec.lang = 'th-TH';
+        rec.interimResults = false;
+        showToast('🎙️ กำลังฟัง... พูดยอดเงินหรือหน่วยไฟได้เลย', 'info');
+        rec.onresult = (ev) => {
+          const transcript = ev.results?.[0]?.[0]?.transcript || '';
+          const parsed = parseOcrReceiptText(transcript);
+          if (parsed.cost) {
+            const costEl = document.getElementById('ql-ev-cost');
+            if (costEl) costEl.value = parsed.cost;
+          }
+          if (parsed.kwh) {
+            const kwhEl = document.getElementById('ql-kwh');
+            if (kwhEl) kwhEl.value = parsed.kwh;
+          }
+          if (parsed.station) {
+            const stEl = document.getElementById('ql-station');
+            if (stEl) stEl.value = parsed.station;
+          }
+          const noteEl = document.getElementById('ql-note');
+          if (noteEl && !noteEl.value) noteEl.value = transcript;
+          showToast(`🎙️ "${transcript}"`, 'success');
+        };
+        rec.onerror = () => showToast('ไม่สามารถรับเสียงได้', 'warning');
+        rec.start();
+      } catch (_) {
+        showToast('ไม่สามารถเปิดไมโครโฟนได้', 'warning');
+      }
+    });
+
+    // v2.0.1 Co-Pilot Radar Toggle (Glow ON/OFF — strictly "🔊 เรดาร์")
     document.getElementById('btn-toggle-radar')?.addEventListener('click', () => {
       copilotRadarEnabled = !copilotRadarEnabled;
       const btn = document.getElementById('btn-toggle-radar');
       if (btn) {
-        btn.textContent = copilotRadarEnabled ? '🔊 เตือนความเร็ว: เปิด' : '🔊 เตือนความเร็ว: ปิด';
-        btn.classList.toggle('btn-primary', copilotRadarEnabled);
-        btn.classList.toggle('btn-secondary', !copilotRadarEnabled);
+        btn.setAttribute('aria-pressed', String(copilotRadarEnabled));
+        btn.classList.toggle('radar-btn-on', copilotRadarEnabled);
+        btn.classList.toggle('radar-btn-off', !copilotRadarEnabled);
       }
       if (copilotRadarEnabled) {
         requestMapWakeLock();
         playSpeedAlertChime();
-        showToast(`🔊 เปิดโหมดเตือนเขตจำกัดความเร็วล่วงหน้า ${copilotAlertDistanceM} ม. แล้วครับ`, 'success');
+        showToast(`🔊 เรดาร์เปิด (${copilotAlertDistanceM}ม.)`, 'success');
       } else {
-        showToast('ปิดเสียงเตือนความเร็วแล้ว', 'info');
+        showToast('ปิดเรดาร์แล้ว', 'info');
       }
       syncCoPilotGpsWatch();
     });
@@ -6055,6 +6073,7 @@
     calculateBearingDeg,
     angleDiffDeg,
     evaluateDirectionalCameraAlert,
+    formatThaiSpeedAlertText,
     loadCustomCameras,
     saveCustomCameras,
     updateBatteryRangeRing

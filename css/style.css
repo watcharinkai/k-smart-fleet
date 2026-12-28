@@ -1195,3 +1195,302 @@ body[data-theme="triton"] .pulse-dot {
 .admin-top-modal {
   z-index: 1350 !important;
 }
+
+/* =========================================================================
+   v2.0.0 3-LAYER TACTICAL EV MARKERS, DIRECTIONAL SPEED CAMERAS & CO-PILOT HUD
+   ========================================================================= */
+.tactical-ev-pin {
+  position: relative;
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-width: none !important;
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  box-sizing: border-box;
+  line-height: 1;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.tactical-ev-pin.dir-inbound {
+  border: 2.5px solid #00e5ff;
+}
+
+.tactical-ev-pin.dir-outbound {
+  border: 2.5px solid #10b981;
+}
+
+.tactical-ev-pin.dir-both {
+  border: 2px solid #e2e8f0;
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.8), 0 4px 14px rgba(0, 0, 0, 0.65);
+}
+
+.tactical-ev-pin .pin-caret-top {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  line-height: 1;
+  color: #00e5ff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+
+.tactical-ev-pin .pin-caret-bottom {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  line-height: 1;
+  color: #10b981;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+
+.tactical-ev-pin .pin-bolt {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -2px;
+}
+
+.tactical-ev-pin .pin-micro {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-top: 1px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.tactical-ev-pin.custom-map-pin-selected,
+.tactical-cam-pin.custom-map-pin-selected {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 6px rgba(0, 229, 255, 0.4), 0 8px 22px rgba(0, 0, 0, 0.8) !important;
+  z-index: 900 !important;
+}
+
+/* Directional Speed-Limit Camera Pin */
+.tactical-cam-pin {
+  position: relative;
+  width: 38px !important;
+  min-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  max-width: none !important;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.72);
+  box-sizing: border-box;
+  line-height: 1;
+}
+
+.tactical-cam-pin.dir-inbound {
+  border: 2.5px solid #00e5ff;
+}
+
+.tactical-cam-pin.dir-outbound {
+  border: 2.5px solid #10b981;
+}
+
+.tactical-cam-pin.dir-both {
+  border: 2.5px solid #ef4444;
+}
+
+.tactical-cam-pin .cam-arrow {
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.tactical-cam-pin .cam-speed {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.05;
+}
+
+/* Co-Pilot Distance Selector Pills */
+.radar-dist-btn {
+  min-height: 38px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.radar-dist-btn.active {
+  background: linear-gradient(135deg, #06b6d4 0%, #0284c7 100%);
+  border-color: #67e8f9;
+  color: #06101f;
+  font-weight: 800;
+}
+
+.op-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1.5px solid #ffffff;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Map HUD Overlays */
+.map-stage-wrapper {
+  position: relative;
+}
+
+.map-hud-topleft {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 660;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 62px);
+  pointer-events: none;
+}
+
+.map-hud-topleft > * {
+  pointer-events: auto;
+}
+
+.hud-speed-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(11, 19, 41, 0.94);
+  border: 2px solid #10b981;
+  color: #34d399;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+.hud-speed-pill.speed-warn {
+  border-color: #f59e0b;
+  color: #fbbf24;
+}
+
+.hud-speed-pill.speed-danger {
+  border-color: #f87171;
+  color: #fca5a5;
+  background: rgba(69, 10, 10, 0.95);
+}
+
+.hud-pill-btn {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(11, 19, 41, 0.94);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.hud-pill-btn.active {
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+  color: #06101f;
+  border-color: #a5f3fc;
+  font-weight: 800;
+}
+
+.hud-range-wrap {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 4px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(11, 19, 41, 0.94);
+  border: 1.5px solid rgba(52, 211, 153, 0.65);
+  color: #a7f3d0;
+  white-space: nowrap !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.hud-range-select {
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 30px !important;
+  line-height: 30px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+}
+
+.hud-range-select option {
+  background: #0b1329;
+  color: #f8fafc;
+}
+
+.map-legend-trigger {
+  position: absolute;
+  bottom: 12px;
+  left: 10px;
+  z-index: 660;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #0b1329;
+  border: 1.5px solid #00e5ff;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+}
+
+.map-legend-card {
+  position: absolute;
+  bottom: 56px;
+  left: 10px;
+  right: 10px;
+  max-width: 340px;
+  z-index: 680;
+  background: #0b1329 !important;
+  opacity: 1 !important;
+  border: 2px solid #00e5ff;
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.92);
+  color: #ffffff;
+}

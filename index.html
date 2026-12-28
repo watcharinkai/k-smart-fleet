@@ -257,6 +257,36 @@
           </div>
         </div>
 
+        <!-- v2.0.0 Co-Pilot Directional Road-Safety Advisory Bar -->
+        <div id="copilot-safety-bar" class="cockpit-subcard p-3 space-y-2.5 border-cyan-400/35">
+          <!-- High-Contrast Live Approach Warning Banner (Hidden until approaching same-lane camera) -->
+          <div id="copilot-alert-banner" class="hidden rounded-xl px-3 py-2.5 bg-red-950/95 border-2 border-red-400 text-white shadow-xl flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div id="copilot-alert-title" class="text-xs sm:text-sm font-extrabold text-amber-300 leading-snug">📸 เขตจำกัดความเร็วข้างหน้า!</div>
+              <div id="copilot-alert-detail" class="text-[11px] text-slate-100 leading-snug mt-0.5">เตรียมชะลอความเร็ว</div>
+            </div>
+            <span id="copilot-alert-limit" class="mono-nums w-11 h-11 rounded-full bg-red-600 border-2 border-white flex items-center justify-center text-base font-extrabold shrink-0">90</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-toggle-radar" type="button" class="btn-secondary text-xs px-2.5 border-cyan-400/45 bg-cyan-500/15 text-cyan-100">
+              🔊 เตือนความเร็ว: ปิด
+            </button>
+            <button id="btn-add-custom-camera" type="button" class="btn-secondary text-xs px-2.5 border-rose-400/45 bg-rose-500/15 text-rose-200">
+              📸 + ปักจุดเตือนความเร็ว
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold text-slate-300 shrink-0">ระยะเตือนล่วงหน้า:</span>
+            <div id="radar-distance-pills" class="grid grid-cols-3 gap-1.5 flex-1">
+              <button type="button" class="radar-dist-btn" data-radar-dist="300">300 ม.</button>
+              <button type="button" class="radar-dist-btn active" data-radar-dist="500">500 ม.</button>
+              <button type="button" class="radar-dist-btn" data-radar-dist="1000">1,000 ม.</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Quick Region Filter Pills (Top breathing room + flex-start anti-clipping) -->
         <div id="map-region-chips" class="chip-row map-chip-strip-top">
           <button type="button" class="filter-chip active" data-region="all">🇹🇭 ทั้ง 77 จังหวัด</button>
@@ -271,9 +301,18 @@
         <div id="map-filter-chips" class="chip-row">
           <button type="button" class="filter-chip active" data-filter="all">🛰️ ทั้งหมด</button>
           <button type="button" class="filter-chip" data-filter="fast-hub">⚡ ชาร์จไว 120kW+ / Hub หลัก</button>
-          <button type="button" class="filter-chip" data-filter="upbound">⬆️ ขาขึ้น</button>
-          <button type="button" class="filter-chip" data-filter="downbound">⬇️ ขาล่อง</button>
+          <button type="button" class="filter-chip" data-filter="inbound">▲ ขาขึ้น กทม.</button>
+          <button type="button" class="filter-chip" data-filter="outbound">▼ ขาล่อง ใต้</button>
           <button type="button" class="filter-chip" data-filter="camera">📸 กล้องความเร็ว</button>
+        </div>
+
+        <!-- v2.0.0 Quick Operator Filter Chips (PluZ, PEA, EleX, Altervim) -->
+        <div id="map-operator-chips" class="chip-row">
+          <button type="button" class="filter-chip op-chip active" data-op="all">🏢 ทุกค่าย</button>
+          <button type="button" class="filter-chip op-chip" data-op="pluz"><span class="op-dot" style="background:#1e3a8a;border-color:#38bdf8;"></span>PluZ</button>
+          <button type="button" class="filter-chip op-chip" data-op="pea"><span class="op-dot" style="background:#581c87;border-color:#c084fc;"></span>PEA</button>
+          <button type="button" class="filter-chip op-chip" data-op="elex"><span class="op-dot" style="background:#9a3412;border-color:#fbbf24;"></span>EleX</button>
+          <button type="button" class="filter-chip op-chip" data-op="altervim"><span class="op-dot" style="background:#065f46;border-color:#34d399;"></span>Altervim</button>
         </div>
 
         <!-- Tap-to-Find Dynamic Radius Search Status Bar -->
@@ -289,9 +328,71 @@
           </div>
         </div>
 
-        <!-- Leaflet Interactive Map -->
-        <div class="relative">
+        <!-- Leaflet Interactive Map + v2.0.0 Co-Pilot HUD & Tactical Legend Overlays -->
+        <div class="relative map-stage-wrapper">
           <div id="radar-map"></div>
+
+          <!-- Top-Left Co-Pilot Speed HUD, Follow Mode & Battery Range Ring -->
+          <div class="map-hud-topleft">
+            <div id="copilot-speed-hud" class="hud-speed-pill speed-safe" aria-label="ความเร็ว GPS ปัจจุบัน">
+              <span id="copilot-speed-value" class="mono-nums font-extrabold text-sm leading-none">0</span>
+              <span class="text-[10px] font-bold opacity-90">กม./ชม.</span>
+            </div>
+            <button id="btn-follow-gps" type="button" class="hud-pill-btn" aria-pressed="false" title="เกาะติดตำแหน่งรถอัตโนมัติ">
+              🎯 เกาะติดรถ
+            </button>
+            <label class="hud-range-wrap" aria-label="รัศมีแบตเตอรี่">
+              <span class="text-[11px] font-bold">🔋</span>
+              <select id="select-range-ring" class="hud-range-select">
+                <option value="0">รัศมีแบต: ปิด</option>
+                <option value="20">แบต 20%</option>
+                <option value="40">แบต 40%</option>
+                <option value="60">แบต 60%</option>
+                <option value="80">แบต 80%</option>
+                <option value="100">แบต 100%</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Bottom-Left Tactical Marker Legend Trigger -->
+          <button id="btn-map-legend" type="button" class="map-legend-trigger" aria-expanded="false">
+            ℹ️ สีหมุด
+          </button>
+
+          <!-- Solid Dark #0b1329 3-Layer Tactical Marker Legend Card -->
+          <div id="map-legend-card" class="map-legend-card hidden" role="region" aria-label="คำอธิบายสัญลักษณ์หมุด 3 ชั้น">
+            <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/15">
+              <span class="text-xs font-extrabold text-cyan-300">ℹ️ คู่มือหมุด 3 ชั้น &amp; กล้องความเร็ว</span>
+              <button id="btn-close-legend" type="button" class="w-8 h-8 rounded-full bg-slate-800 border border-cyan-400/50 text-white text-xs font-extrabold">✕</button>
+            </div>
+            <div class="space-y-2 text-[11px] leading-snug text-slate-100">
+              <div>
+                <div class="font-extrabold text-sky-300 mb-0.5">ชั้นที่ 1 — ขอบวงแหวน &amp; ลูกศร (ฝั่งถนน)</div>
+                <div>• <span class="text-cyan-300 font-bold">ขอบฟ้า + ▲ บน:</span> ขาขึ้น กทม.</div>
+                <div>• <span class="text-emerald-300 font-bold">ขอบเขียว + ▼ ล่าง:</span> ขาล่อง ใต้</div>
+                <div>• <span class="text-slate-200 font-bold">ขอบขาวเงิน:</span> เข้าได้สองฝั่ง / ในเมือง</div>
+              </div>
+              <div>
+                <div class="font-extrabold text-sky-300 mb-0.5">ชั้นที่ 2 — สายฟ้าตรงกลาง (กำลังไฟ DC)</div>
+                <div>• <span class="text-yellow-300 font-bold">⚡⚡ ทอง:</span> 180 kW+ • <span class="text-white font-bold">⚡ ขาว:</span> 100–179 kW • <span class="text-sky-300 font-bold">⚡ ฟ้า:</span> &lt;100 kW</div>
+              </div>
+              <div>
+                <div class="font-extrabold text-sky-300 mb-0.5">ชั้นที่ 3 — พื้นวงกลม &amp; โค้ดค่าย</div>
+                <div class="flex flex-wrap gap-1.5 mt-1">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white" style="background:#1e3a8a;">PluZ</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white" style="background:#581c87;">PEA</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white" style="background:#9a3412;">EleX</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white" style="background:#065f46;">ALT</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white" style="background:#1e293b;">EV อื่นๆ</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold text-slate-950 bg-amber-400">⭐ หมุดเอง</span>
+                </div>
+              </div>
+              <div class="pt-1 border-t border-white/10">
+                <span class="font-extrabold text-rose-300">📸 กล้องความเร็ว:</span> ▲ ขาขึ้น (ฟ้า) • ▼ ขาล่อง (เขียว) • ⇅ สองฝั่ง (แดง) + ตัวเลขจำกัดความเร็ว
+              </div>
+            </div>
+          </div>
+
           <div id="map-offline-banner" class="hidden mt-2 text-xs text-amber-300 bg-amber-500/15 border border-amber-400/35 rounded-xl px-3 py-2">
             โหมดออฟไลน์: แผนที่ภาพพื้นหลังอาจไม่โหลด แต่รายชื่อสถานี DC พิกัด และปุ่มนำทาง Google Maps ด้านล่างใช้งานได้ครบ 100%
           </div>
@@ -1350,6 +1451,77 @@
           <button type="button" class="btn-secondary text-sm modal-close-btn" data-close="modal-custom-station">
             ✕ ยกเลิก
           </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 13: CUSTOM SPEED-LIMIT SAFETY CAMERA (#modal-custom-camera — v2.0.0)
+       ======================================================================= -->
+  <div id="modal-custom-camera" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="custom-camera-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="custom-camera-title" class="text-base sm:text-lg font-extrabold text-rose-300">📸 ปักจุดเตือนเขตจำกัดความเร็ว</h3>
+          <p class="text-xs text-slate-300 mt-0.5">บันทึกจุดกล้องหรือเขตลดความเร็วพร้อมทิศทางเลน เพื่อให้ Co-Pilot เตือนเสียงภาษาไทยเฉพาะฝั่งที่ขับ</p>
+        </div>
+        <button type="button" class="btn-secondary px-3 modal-close-btn shrink-0" data-close="modal-custom-camera" aria-label="ปิดหน้าต่าง">✕</button>
+      </div>
+
+      <form id="form-custom-camera" class="space-y-3">
+        <div>
+          <label for="cc-name" class="block text-xs font-semibold text-slate-200 mb-1">ชื่อจุด / หลักกิโลเมตร *</label>
+          <input id="cc-name" type="text" required class="cockpit-input" placeholder="เช่น กล้อง ทล.41 กม.25 อ.สวี" />
+        </div>
+
+        <div class="cockpit-subcard p-3 space-y-2 border-rose-400/35">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-rose-300">พิกัดถนนจริง (Lat / Lng / มุมทิศทาง) *</span>
+            <button id="btn-cc-gps" type="button" class="btn-secondary text-xs px-2.5 min-h-[40px] border-rose-400/40 bg-rose-500/15 text-rose-200 shrink-0">
+              📍 ดึง GPS ปัจจุบัน
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label for="cc-lat" class="block text-[11px] text-slate-400 mb-0.5">Lat</label>
+              <input id="cc-lat" type="number" inputmode="decimal" step="0.000001" required class="cockpit-input tabular-nums text-xs" placeholder="10.257093" />
+            </div>
+            <div>
+              <label for="cc-lng" class="block text-[11px] text-slate-400 mb-0.5">Lng</label>
+              <input id="cc-lng" type="number" inputmode="decimal" step="0.000001" required class="cockpit-input tabular-nums text-xs" placeholder="99.084671" />
+            </div>
+            <div>
+              <label for="cc-heading" class="block text-[11px] text-slate-400 mb-0.5">มุมเลน (°)</label>
+              <input id="cc-heading" type="number" inputmode="numeric" min="0" max="359" class="cockpit-input tabular-nums text-xs" placeholder="0–359" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="cc-direction" class="block text-xs font-semibold text-slate-200 mb-1">ฝั่งถนนที่ตรวจจับ</label>
+            <select id="cc-direction" class="cockpit-input text-sm">
+              <option value="inbound">▲ ขาขึ้น กทม.</option>
+              <option value="outbound">▼ ขาล่อง ใต้</option>
+              <option value="both">⇅ สองฝั่ง</option>
+            </select>
+          </div>
+          <div>
+            <label for="cc-speed" class="block text-xs font-semibold text-slate-200 mb-1">จำกัดความเร็ว (กม./ชม.)</label>
+            <select id="cc-speed" class="cockpit-input text-sm tabular-nums">
+              <option value="60">60 กม./ชม.</option>
+              <option value="80">80 กม./ชม.</option>
+              <option value="90" selected>90 กม./ชม.</option>
+              <option value="110">110 กม./ชม.</option>
+              <option value="120">120 กม./ชม.</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="submit" class="btn-primary text-sm">💾 บันทึกจุดเตือน</button>
+          <button type="button" class="btn-secondary text-sm modal-close-btn" data-close="modal-custom-camera">✕ ยกเลิก</button>
         </div>
       </form>
     </div>

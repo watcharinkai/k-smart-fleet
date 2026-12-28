@@ -329,16 +329,30 @@
   let currentTab = 'home';
   let currentGarageSubtab = 'checklist';
   let currentMapFilter = 'all';
+  let currentMapOperator = 'all';
   let currentMapRegion = 'all';
   let currentProvinceFilter = '';
 
-  // Leaflet Runtime + Tap-to-Find Radius Search State (v1.8.0)
+  // Leaflet Runtime + Tap-to-Find Radius Search + v2.0.0 Co-Pilot HUD State
   let leafletMap = null;
   let markersLayer = null;
   let userLocationMarker = null;
   let tapSearchLayer = null;
+  let rangeRingLayer = null;
   let activeTapSearch = null; // { lat, lng, radiusKm, overpassStations: [] }
   let currentSearchRadiusKm = 10;
+
+  // v2.0.0 Co-Pilot Road-Safety Radar, GPS Watch, Speed HUD & Wake Lock
+  const RADAR_DISTANCE_KEY = 'k_radar_distance';
+  const CUSTOM_CAMERAS_KEY = 'k_custom_cameras';
+  let copilotRadarEnabled = false;
+  let copilotFollowEnabled = false;
+  let copilotAlertDistanceM = 500;
+  let copilotRangeSocPct = 0;
+  let copilotWatchId = null;
+  let lastGpsFix = null; // { lat, lng, headingDeg, speedKmh, ts }
+  let cameraAlertCooldowns = new Map(); // camId -> lastAlertTimestampMs
+  let wakeLockSentinel = null;
 
   // 15-Min DC Charge Timer Runtime
   let timerTotalSec = 15 * 60;
@@ -552,14 +566,18 @@
 
     if (tabName !== 'map') {
       closeStationBottomSheet();
+      if (!copilotRadarEnabled) releaseMapWakeLock();
     }
 
     if (tabName === 'map') {
       initOrRefreshMap();
+      requestMapWakeLock();
       const regChips = document.getElementById('map-region-chips');
       const fltChips = document.getElementById('map-filter-chips');
+      const opChips = document.getElementById('map-operator-chips');
       if (regChips) regChips.scrollLeft = 0;
       if (fltChips) fltChips.scrollLeft = 0;
+      if (opChips) opChips.scrollLeft = 0;
     } else if (tabName === 'trips') {
       renderTripsTab();
     } else if (tabName === 'garage') {
@@ -1154,32 +1172,89 @@
     return OFFICIAL_TARIFFS.fallback();
   }
 
+  function normalizeDirection(dir) {
+    if (dir === 'upbound' || dir === 'inbound') return 'inbound';
+    if (dir === 'downbound' || dir === 'outbound') return 'outbound';
+    return 'both';
+  }
+
+  function getOperatorStyleMeta(operator) {
+    const op = String(operator || '').toLowerCase();
+    if (/pluz|ptt|ปตท/.test(op)) return { fill: '#1e3a8a', badgeBg: '#0EA5E9', micro: 'PluZ', key: 'pluz' };
+    if (/pea|volta/.test(op)) return { fill: '#581c87', badgeBg: '#A855F7', micro: 'PEA', key: 'pea' };
+    if (/elex|egat|กฟผ/.test(op)) return { fill: '#9a3412', badgeBg: '#F59E0B', micro: 'EleX', key: 'elex' };
+    if (/altervim|lotus|โลตัส/.test(op)) return { fill: '#065f46', badgeBg: '#22C55E', micro: 'ALT', key: 'altervim' };
+    return { fill: '#1e293b', badgeBg: '#38BDF8', micro: 'EV', key: 'other' };
+  }
+
   function getStationGoogleMapsUrl(p) {
     if (!p) return 'https://www.google.com/maps';
-    // Live Overpass OSM pins, Custom user GPS pins, and Speed Cameras use exact lat,lng
-    if (p.isCustom === true || p.isOverpass === true || p.source === 'osm' || p.kind === 'camera') {
-      return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+    // v2.0.0: Verified exact OSM/GPS coordinates route directly via Google Maps Driving Directions
+    if (p.coordVerified === true || p.source === 'osm' || p.isCustom === true || p.isOverpass === true || p.kind === 'camera') {
+      return `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
     }
-    // Curated stations (stations77.js & live-stations.json) route via verified POI search
     const rawName = String(p.name || '').trim();
     const rawProv = String(p.province || '').trim();
     const query = rawProv && !rawName.includes(rawProv) ? `${rawName} ${rawProv}` : rawName || `${p.lat},${p.lng}`;
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
   }
 
-  const LEGACY_MOCK_STATION_IDS = new Set([
-    'live-huawei-rama2-mega',
-    'live-spark-chumphon-mega',
-    'live-ptt-mega-phetchaburi',
-    'live-altervim-huahin-mega',
-    'live-pea-surat-mega',
-    'live-huawei-bangna-mega',
-    'live-ptt-wangnoi-mega',
-    'live-spark-korat-mega',
-    'live-altervim-chiangmai-mega',
-    'live-ptt-motorway7-mega',
-    'live-pea-phuket-promo'
-  ]);
+  function loadCustomCameras() {
+    try {
+      const raw = window.localStorage.getItem(CUSTOM_CAMERAS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function saveCustomCameras(list) {
+    try {
+      window.localStorage.setItem(CUSTOM_CAMERAS_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  function normalizeCustomCamera(raw) {
+    const dir = normalizeDirection(raw.direction);
+    const speedLimit = Number(raw.speedLimit) || 90;
+    const hVal = raw.headingDeg !== '' && raw.headingDeg !== null && raw.headingDeg !== undefined ? Number(raw.headingDeg) : null;
+    const headingDeg = Number.isFinite(hVal) ? ((Math.round(hVal) % 360) + 360) % 360 : null;
+    return {
+      id: String(raw.id || `custom-cam-${Date.now()}`),
+      type: 'camera',
+      kind: 'camera',
+      source: 'custom',
+      isCustom: true,
+      isCustomCamera: true,
+      coordVerified: true,
+      region: 'custom',
+      corridors: ['south', 'north', 'isan', 'east', 'west', 'central', 'custom'],
+      regionLabel: '📸 ปักเอง',
+      province: raw.province || '',
+      district: '',
+      name: raw.name || `จุดเตือนความเร็ว ${speedLimit} กม./ชม.`,
+      direction: dir,
+      directionLabel: dir === 'inbound' ? 'ขาขึ้น กทม.' : dir === 'outbound' ? 'ขาล่อง ใต้' : 'ตรวจจับสองฝั่ง',
+      speedLimit,
+      headingDeg,
+      highway: `พิกัด ${Number(raw.lat).toFixed(6)}, ${Number(raw.lng).toFixed(6)}${headingDeg !== null ? ` • มุมเลน ${headingDeg}°` : ''}`,
+      lat: Number(Number(raw.lat).toFixed(6)),
+      lng: Number(Number(raw.lng).toFixed(6)),
+      note: `จุดเตือนจำกัดความเร็ว ${speedLimit} กม./ชม. ที่ผู้ใช้บันทึกเอง`
+    };
+  }
+
+  function deleteCustomCameraById(id) {
+    const list = loadCustomCameras();
+    const target = list.find((c) => c.id === id);
+    if (!target) return;
+    if (!window.confirm(`ต้องการลบจุดเตือนความเร็ว "${target.name}" ใช่หรือไม่?`)) return;
+    saveCustomCameras(list.filter((c) => c.id !== id));
+    renderRadarPoints();
+    showToast(`ลบจุดเตือน "${target.name}" เรียบร้อยแล้ว`, 'info');
+  }
 
   function loadLiveStationsCache() {
     try {
@@ -1187,10 +1262,8 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          // Auto-purge any simulated v1.9.1 mock hubs or invented 3.90/4.50 promos from old cache
-          const cleaned = parsed.filter(
-            (s) => s && !LEGACY_MOCK_STATION_IDS.has(s.id) && !/3\.90|4\.50|Mega Hub 1[0-8]/i.test(String(s.promoRateText || ''))
-          );
+          // v2.0.0: Keep ONLY coordVerified OSM entries (purges all pre-v2 unverified entries)
+          const cleaned = parsed.filter((s) => s && s.coordVerified === true && !/PEA VOLTA\s*สวี/i.test(String(s.name || '')));
           if (cleaned.length !== parsed.length) {
             window.localStorage.setItem(LIVE_STATIONS_CACHE_KEY, JSON.stringify(cleaned));
           }
@@ -1228,7 +1301,9 @@
   }
 
   const DIRECTION_LABELS = {
-    both: 'ทั้งสองฝั่ง',
+    both: 'เข้าได้สองฝั่ง',
+    inbound: 'ขาขึ้น กทม.',
+    outbound: 'ขาล่อง ใต้',
     upbound: 'ขาขึ้น กทม.',
     downbound: 'ขาล่อง ใต้'
   };
@@ -1244,15 +1319,18 @@
 
   function normalizeLiveStation(raw) {
     const op = raw.operator || raw.provider || 'DC Fast Charge';
+    const opMeta = getOperatorStyleMeta(op);
     const powerKw = Number(raw.powerKw) || 120;
     const stallsCount = Number(raw.stallsCount) || 2;
-    const direction = raw.direction || 'both';
+    const direction = normalizeDirection(raw.direction);
     const region = raw.region || 'central';
     const plugs = stallsCount * 2;
     return {
       id: String(raw.id || `live-${Date.now()}`),
+      type: 'charger',
       kind: 'charger',
-      source: 'live',
+      source: raw.source || 'osm',
+      coordVerified: raw.coordVerified === true,
       isLiveFeed: true,
       isCustom: false,
       isEgatSite: raw.isEgatSite === true,
@@ -1263,15 +1341,18 @@
       corridors: Array.isArray(raw.corridors) && raw.corridors.length ? raw.corridors : [region],
       regionLabel: REGION_BADGE_LABELS[region] || '🌐 สถานีชาร์จ',
       direction,
-      directionLabel: raw.directionLabel || DIRECTION_LABELS[direction] || 'ทั้งสองฝั่ง',
-      highway: raw.highway || `${raw.province ? `จ.${raw.province}` : ''} (${Number(raw.lat).toFixed(4)}, ${Number(raw.lng).toFixed(4)})`,
-      lat: Number(raw.lat),
-      lng: Number(raw.lng),
+      directionLabel: raw.directionLabel || DIRECTION_LABELS[direction] || 'เข้าได้สองฝั่ง',
+      highway: raw.highway || `${raw.province ? `จ.${raw.province}` : ''} (${Number(raw.lat).toFixed(6)}, ${Number(raw.lng).toFixed(6)})`,
+      lat: Number(Number(raw.lat).toFixed(6)),
+      lng: Number(Number(raw.lng).toFixed(6)),
       operator: op,
       provider: op,
-      providerBadgeBg: LIVE_OPERATOR_COLORS[op] || '#0EA5E9',
+      operatorKey: opMeta.key,
+      operatorMicro: opMeta.micro,
+      operatorFill: opMeta.fill,
+      providerBadgeBg: LIVE_OPERATOR_COLORS[op] || opMeta.badgeBg,
       powerKw,
-      stallsCount,
+      stallsCount: plugs,
       chargerCount: `ตู้ชาร์จ DC ${stallsCount} ตู้ (${plugs} หัวชาร์จ CCS2)`,
       fastHeroTag: `ตู้ชาร์จเร็วกระแสตรง (DC Fast Charge • ${powerKw} kW)`,
       isRoaming: raw.roaming !== false,
@@ -1283,14 +1364,17 @@
 
   function normalizeCustomStation(raw) {
     const op = raw.operator || raw.provider || 'อื่นๆ';
+    const opMeta = getOperatorStyleMeta(op);
     const powerKw = Number(raw.powerKw) || 120;
     const stallsCount = Number(raw.stallsCount) || 2;
-    const direction = raw.direction || 'both';
+    const direction = normalizeDirection(raw.direction);
     const observedNote = (raw.promoRateText || raw.note || '').trim();
     return {
       id: String(raw.id || `custom-${Date.now()}`),
+      type: 'charger',
       kind: 'charger',
       source: 'custom',
+      coordVerified: true,
       isCustom: true,
       isLiveFeed: false,
       name: raw.name || 'จุดชาร์จที่บันทึกเอง',
@@ -1300,12 +1384,15 @@
       corridors: ['south', 'north', 'isan', 'east', 'west', 'central', 'custom'],
       regionLabel: '⭐ หมุดบันทึกเอง',
       direction,
-      directionLabel: DIRECTION_LABELS[direction] || 'ทั้งสองฝั่ง',
-      highway: raw.highway || `พิกัด ${Number(raw.lat).toFixed(5)}, ${Number(raw.lng).toFixed(5)}`,
-      lat: Number(raw.lat),
-      lng: Number(raw.lng),
+      directionLabel: DIRECTION_LABELS[direction] || 'เข้าได้สองฝั่ง',
+      highway: raw.highway || `พิกัด ${Number(raw.lat).toFixed(6)}, ${Number(raw.lng).toFixed(6)}`,
+      lat: Number(Number(raw.lat).toFixed(6)),
+      lng: Number(Number(raw.lng).toFixed(6)),
       operator: op,
       provider: op,
+      operatorKey: opMeta.key,
+      operatorMicro: opMeta.micro,
+      operatorFill: opMeta.fill,
       providerBadgeBg: LIVE_OPERATOR_COLORS[op] || '#F59E0B',
       powerKw,
       stallsCount,
@@ -1325,7 +1412,7 @@
       mergedMap.set(p.id, p);
     });
 
-    // Merge live promo & Mega-Hub feed by id (override matching id or append new hub)
+    // Merge verified live feed by id
     loadLiveStationsCache().forEach((raw) => {
       if (!raw || !Number.isFinite(Number(raw.lat)) || !Number.isFinite(Number(raw.lng))) return;
       const norm = normalizeLiveStation(raw);
@@ -1345,6 +1432,13 @@
     loadCustomStations().forEach((raw) => {
       if (!raw || !Number.isFinite(Number(raw.lat)) || !Number.isFinite(Number(raw.lng))) return;
       const norm = normalizeCustomStation(raw);
+      mergedMap.set(norm.id, norm);
+    });
+
+    // Append user-pinned custom speed-limit safety cameras (v2.0.0)
+    loadCustomCameras().forEach((raw) => {
+      if (!raw || !Number.isFinite(Number(raw.lat)) || !Number.isFinite(Number(raw.lng))) return;
+      const norm = normalizeCustomCamera(raw);
       mergedMap.set(norm.id, norm);
     });
 
@@ -1576,17 +1670,23 @@
         }
       }
       // 2. Category / Direction / Fast-Hub filter
-      if (currentMapFilter === 'all') return true;
+      const normDir = normalizeDirection(p.direction);
       if (currentMapFilter === 'fast-hub' || currentMapFilter === 'promo-mega' || currentMapFilter === 'dc-high') {
-        return p.kind === 'charger' && ((Number(p.powerKw) || 0) >= 120 || p.isCustom === true);
+        if (!(p.kind === 'charger' && ((Number(p.powerKw) || 0) >= 120 || p.isCustom === true))) return false;
+      } else if (currentMapFilter === 'inbound' || currentMapFilter === 'upbound') {
+        if (!(normDir === 'inbound' || normDir === 'both')) return false;
+      } else if (currentMapFilter === 'outbound' || currentMapFilter === 'downbound') {
+        if (!(normDir === 'outbound' || normDir === 'both')) return false;
+      } else if (currentMapFilter === 'camera') {
+        if (p.kind !== 'camera') return false;
       }
-      if (currentMapFilter === 'upbound') {
-        return p.kind === 'charger' && (p.direction === 'upbound' || p.direction === 'both');
+
+      // 3. Operator quick-filter (PluZ, PEA, EleX, Altervim)
+      if (currentMapOperator !== 'all') {
+        if (p.kind !== 'charger') return false;
+        const opKey = p.operatorKey || getOperatorStyleMeta(p.operator || p.provider).key;
+        if (opKey !== currentMapOperator) return false;
       }
-      if (currentMapFilter === 'downbound') {
-        return p.kind === 'charger' && (p.direction === 'downbound' || p.direction === 'both');
-      }
-      if (currentMapFilter === 'camera') return p.kind === 'camera';
       return true;
     });
   }
@@ -1672,7 +1772,7 @@
     selectedStationId = stationId || null;
     if (!selectedStationId) return;
     const marker = stationMarkerMap.get(selectedStationId);
-    const pinEl = marker?.getElement?.()?.querySelector('.custom-map-pin');
+    const pinEl = marker?.getElement?.()?.querySelector('.tactical-ev-pin, .tactical-cam-pin, .custom-map-pin');
     if (pinEl) pinEl.classList.add('custom-map-pin-selected');
   }
 
@@ -1694,6 +1794,9 @@
 
     if (isCam) {
       const noteTrimmed = (p.note || '').trim();
+      const deleteCamHtml = p.isCustomCamera
+        ? `<button type="button" data-delete-custom-camera="${escapeHtml(p.id)}" class="btn-danger w-full text-xs">🗑️ ลบจุดเตือนความเร็วนี้</button>`
+        : '';
       body.innerHTML = `
         <div class="space-y-2.5 pr-10">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -1705,13 +1808,14 @@
           <p class="text-xs text-slate-300 leading-relaxed">📍 ${escapeHtml(p.highway)}</p>
         </div>
         <div class="rounded-xl bg-[#16203a] border border-red-500/70 px-3 py-2.5 text-sm font-extrabold text-red-300">
-          จำกัดความเร็วสูงสุด: ${p.speedLimit} กม./ชม.
+          จำกัดความเร็วสูงสุด: ${p.speedLimit} กม./ชม.${Number.isFinite(p.headingDeg) ? ` • ทิศเลน ${p.headingDeg}°` : ''}
         </div>
         ${noteTrimmed ? `<p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(noteTrimmed)}</p>` : ''}
         <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
            class="btn-primary w-full text-sm no-underline">
           🧭 นำทางด้วย Google Maps
         </a>
+        ${deleteCamHtml}
       `;
     } else {
       const tariff = getOfficialTariffInfo(p);
@@ -1950,6 +2054,7 @@
           markersLayer = window.L.layerGroup().addTo(leafletMap);
         }
         tapSearchLayer = window.L.layerGroup().addTo(leafletMap);
+        rangeRingLayer = window.L.layerGroup().addTo(leafletMap);
 
         // v1.9.2 Tap empty map: close Bottom Sheet if open; otherwise open Radius Search in Bottom Sheet
         leafletMap.on('click', (e) => {
@@ -1985,33 +2090,72 @@
     const countBadge = document.getElementById('radar-count-badge');
     if (countBadge) countBadge.textContent = `${points.length} จุด`;
 
-    // Update Leaflet Markers (v1.9.2 Google Maps-Style Bottom Sheet on marker tap, no cramped popups)
+    // Update Leaflet Markers (v2.0.0 3-Layer Tactical EV Pins & Directional Speed Cameras)
     if (leafletMap && markersLayer && typeof window.L !== 'undefined') {
       markersLayer.clearLayers();
       stationMarkerMap = new Map();
       points.forEach((p) => {
         const isCam = p.kind === 'camera';
-        const isCustom = p.isCustom === true;
-        const bgStyle = isCam
-          ? '#EF4444'
-          : isCustom
-          ? 'linear-gradient(135deg,#F59E0B,#FACC15)'
-          : p.direction === 'upbound'
-          ? '#38BDF8'
-          : '#10B981';
-        const pinGlyph = isCam ? '📸' : isCustom ? '⭐' : '⚡';
+        const isCustom = p.isCustom === true && !isCam;
+        const dir = normalizeDirection(p.direction);
         const selectedCls = p.id === selectedStationId ? ' custom-map-pin-selected' : '';
-        const pinClass = `${isCustom ? 'custom-map-pin custom-map-pin-custom' : 'custom-map-pin'}${selectedCls}`;
 
-        const icon = window.L.divIcon({
-          className: '',
-          html: `<div class="${pinClass}" data-station-pin-id="${escapeHtml(p.id)}" style="width:34px;height:34px;background:${bgStyle};color:#06101F;">${pinGlyph}</div>`,
-          iconSize: [34, 34],
-          iconAnchor: [17, 17]
-        });
+        let icon;
+        if (isCam) {
+          const arrowChar = dir === 'inbound' ? '▲' : dir === 'outbound' ? '▼' : '⇅';
+          const arrowColor = dir === 'inbound' ? '#00e5ff' : dir === 'outbound' ? '#10b981' : '#f87171';
+          icon = window.L.divIcon({
+            className: '',
+            html: `<div class="tactical-cam-pin dir-${dir}${selectedCls}" data-station-pin-id="${escapeHtml(p.id)}">
+                     <span class="cam-arrow" style="color:${arrowColor};">${arrowChar}</span>
+                     <span class="cam-speed">${p.speedLimit || 90}</span>
+                   </div>`,
+            iconSize: [38, 38],
+            iconAnchor: [19, 19]
+          });
+        } else if (isCustom) {
+          const caretHtml =
+            dir === 'inbound'
+              ? '<span class="pin-caret-top">▲</span>'
+              : dir === 'outbound'
+              ? '<span class="pin-caret-bottom">▼</span>'
+              : '';
+          icon = window.L.divIcon({
+            className: '',
+            html: `<div class="tactical-ev-pin dir-${dir} custom-map-pin-custom${selectedCls}" data-station-pin-id="${escapeHtml(p.id)}" style="background:linear-gradient(135deg,#F59E0B,#FACC15);color:#06101F;">
+                     ${caretHtml}
+                     <span class="pin-bolt" style="font-size:15px;">⭐</span>
+                     <span class="pin-micro" style="color:#06101F;">MY</span>
+                   </div>`,
+            iconSize: [40, 40],
+            iconAnchor: [20, 20]
+          });
+        } else {
+          // 3-Layer Tactical EV Badge (Layer 1: Ring+Caret, Layer 2: Power Bolt, Layer 3: Operator Fill+Micro)
+          const opMeta = getOperatorStyleMeta(p.operator || p.provider);
+          const kw = Number(p.powerKw) || 120;
+          const boltText = kw >= 180 ? '⚡⚡' : '⚡';
+          const boltColor = kw >= 180 ? '#facc15' : kw >= 100 ? '#ffffff' : '#7dd3fc';
+          const caretHtml =
+            dir === 'inbound'
+              ? '<span class="pin-caret-top">▲</span>'
+              : dir === 'outbound'
+              ? '<span class="pin-caret-bottom">▼</span>'
+              : '';
+          icon = window.L.divIcon({
+            className: '',
+            html: `<div class="tactical-ev-pin dir-${dir}${selectedCls}" data-station-pin-id="${escapeHtml(p.id)}" style="background:${opMeta.fill};">
+                     ${caretHtml}
+                     <span class="pin-bolt" style="color:${boltColor};">${boltText}</span>
+                     <span class="pin-micro">${escapeHtml(opMeta.micro)}</span>
+                   </div>`,
+            iconSize: [40, 40],
+            iconAnchor: [20, 20]
+          });
+        }
 
         const marker = window.L.marker([p.lat, p.lng], { icon })
-          .bindTooltip(escapeHtml(p.name), { direction: 'top', offset: [0, -18], opacity: 1 });
+          .bindTooltip(escapeHtml(p.name), { direction: 'top', offset: [0, -22], opacity: 1 });
 
         marker.on('click', () => {
           lastMarkerClickAt = Date.now();
@@ -2135,6 +2279,291 @@
         deleteCustomStationById(btn.dataset.deleteCustomStation);
       });
     });
+  }
+
+  // =========================================================================
+  // 7C. v2.0.0 DIRECTIONAL SPEED-LIMIT VOICE ADVISORY, CO-PILOT HUD, RANGE RING & WAKE LOCK
+  // =========================================================================
+  function calculateBearingDeg(lat1, lng1, lat2, lng2) {
+    const toRad = (d) => (d * Math.PI) / 180;
+    const y = Math.sin(toRad(lng2 - lng1)) * Math.cos(toRad(lat2));
+    const x =
+      Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+      Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lng2 - lng1));
+    return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  }
+
+  function angleDiffDeg(a, b) {
+    return Math.abs(((a - b + 540) % 360) - 180);
+  }
+
+  function evaluateDirectionalCameraAlert({
+    carLat,
+    carLng,
+    carHeadingDeg,
+    cameras = [],
+    maxDistanceM = 500,
+    nowMs = Date.now(),
+    cooldownMap = cameraAlertCooldowns,
+    cooldownMs = 120000
+  }) {
+    if (!Number.isFinite(carLat) || !Number.isFinite(carLng) || !Number.isFinite(carHeadingDeg)) {
+      return { matchedCamera: null, distanceM: null, shouldSpeak: false, passedIds: [] };
+    }
+    let best = null;
+    let bestDistM = Infinity;
+    const passedIds = [];
+
+    for (const cam of cameras) {
+      if (!cam || cam.kind !== 'camera' || !Number.isFinite(cam.lat) || !Number.isFinite(cam.lng)) continue;
+      const distM = haversineKm(carLat, carLng, cam.lat, cam.lng) * 1000;
+      const bearingToCam = calculateBearingDeg(carLat, carLng, cam.lat, cam.lng);
+      const forwardDiff = angleDiffDeg(carHeadingDeg, bearingToCam);
+
+      if (forwardDiff > 90) {
+        passedIds.push(cam.id);
+        continue;
+      }
+      if (distM > maxDistanceM) continue;
+      // 1. Forward Cone Check (strictly <= 45° ahead of vehicle)
+      if (forwardDiff > 45) continue;
+
+      // 2. Same-Lane Direction Check (NEVER alert for opposite-lane cameras!)
+      const dir = normalizeDirection(cam.direction);
+      if (dir !== 'both') {
+        const expectedLaneHeading = Number.isFinite(cam.headingDeg)
+          ? cam.headingDeg
+          : dir === 'inbound'
+          ? 10
+          : 190;
+        if (angleDiffDeg(carHeadingDeg, expectedLaneHeading) > 55) continue;
+      }
+
+      if (distM < bestDistM) {
+        bestDistM = distM;
+        best = cam;
+      }
+    }
+
+    if (!best) {
+      return { matchedCamera: null, distanceM: null, shouldSpeak: false, passedIds };
+    }
+
+    const lastSpoken = cooldownMap && typeof cooldownMap.get === 'function' ? cooldownMap.get(best.id) : null;
+    const shouldSpeak = !lastSpoken || nowMs - lastSpoken >= cooldownMs;
+    if (shouldSpeak && cooldownMap && typeof cooldownMap.set === 'function') {
+      cooldownMap.set(best.id, nowMs);
+    }
+
+    return {
+      matchedCamera: best,
+      distanceM: Math.round(bestDistM),
+      shouldSpeak,
+      passedIds
+    };
+  }
+
+  function playSpeedAlertChime() {
+    try {
+      if (navigator.vibrate) navigator.vibrate([180, 90, 180]);
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      [1046.5, 1318.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.22, ctx.currentTime + i * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.14);
+        osc.stop(ctx.currentTime + i * 0.14 + 0.25);
+      });
+    } catch (_) {}
+  }
+
+  function speakThaiSpeedAlert(distanceM, speedLimit) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      const roundedDist = Math.max(50, Math.round(distanceM / 50) * 50);
+      const text = `ข้างหน้า ${roundedDist} เมตร เขตจำกัดความเร็ว ${speedLimit} กิโลเมตรต่อชั่วโมง`;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'th-TH';
+      utter.rate = 1.02;
+      window.speechSynthesis.speak(utter);
+    } catch (_) {}
+  }
+
+  function updateCoPilotSpeedHud(speedKmh) {
+    const valEl = document.getElementById('copilot-speed-value');
+    const pillEl = document.getElementById('copilot-speed-hud');
+    const rounded = Math.max(0, Math.round(Number(speedKmh) || 0));
+    if (valEl) valEl.textContent = String(rounded);
+    if (pillEl) {
+      pillEl.classList.remove('speed-safe', 'speed-warn', 'speed-danger');
+      if (rounded > 110) pillEl.classList.add('speed-danger');
+      else if (rounded > 90) pillEl.classList.add('speed-warn');
+      else pillEl.classList.add('speed-safe');
+    }
+  }
+
+  function renderCoPilotBanner(camera, distanceM) {
+    const banner = document.getElementById('copilot-alert-banner');
+    const titleEl = document.getElementById('copilot-alert-title');
+    const detailEl = document.getElementById('copilot-alert-detail');
+    const limitEl = document.getElementById('copilot-alert-limit');
+    if (!banner) return;
+    if (!camera) {
+      banner.classList.add('hidden');
+      return;
+    }
+    if (titleEl) titleEl.textContent = `📸 ข้างหน้า ${distanceM} เมตร • ${camera.name}`;
+    if (detailEl) detailEl.textContent = `เขตจำกัดความเร็ว ${camera.speedLimit} กม./ชม. (${camera.directionLabel || ''})`;
+    if (limitEl) limitEl.textContent = String(camera.speedLimit || 90);
+    banner.classList.remove('hidden');
+  }
+
+  function handleCoPilotGpsUpdate(pos) {
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    const speedMps = Number.isFinite(pos.coords.speed) && pos.coords.speed >= 0 ? pos.coords.speed : 0;
+    const speedKmh = speedMps * 3.6;
+
+    let headingDeg = Number.isFinite(pos.coords.heading) && pos.coords.heading >= 0 ? pos.coords.heading : null;
+    if (headingDeg === null && lastGpsFix && speedMps > 1.5) {
+      const movedM = haversineKm(lastGpsFix.lat, lastGpsFix.lng, lat, lng) * 1000;
+      if (movedM >= 4) {
+        headingDeg = calculateBearingDeg(lastGpsFix.lat, lastGpsFix.lng, lat, lng);
+      }
+    }
+    if (headingDeg === null && lastGpsFix && Number.isFinite(lastGpsFix.headingDeg)) {
+      headingDeg = lastGpsFix.headingDeg;
+    }
+
+    lastGpsFix = { lat, lng, headingDeg, speedKmh, ts: Date.now() };
+    updateCoPilotSpeedHud(speedKmh);
+
+    if (leafletMap && typeof window.L !== 'undefined') {
+      if (userLocationMarker) leafletMap.removeLayer(userLocationMarker);
+      userLocationMarker = window.L.circleMarker([lat, lng], {
+        radius: 9,
+        color: '#00e5ff',
+        fillColor: '#10B981',
+        fillOpacity: 0.95,
+        weight: 3
+      }).addTo(leafletMap);
+
+      if (copilotFollowEnabled) {
+        leafletMap.panTo([lat, lng], { animate: true, duration: 0.4 });
+      }
+      if (copilotRangeSocPct > 0) {
+        updateBatteryRangeRing(false);
+      }
+    }
+
+    if (copilotRadarEnabled && Number.isFinite(headingDeg)) {
+      const cameras = getAllRadarPoints().filter((p) => p.kind === 'camera');
+      const res = evaluateDirectionalCameraAlert({
+        carLat: lat,
+        carLng: lng,
+        carHeadingDeg: headingDeg,
+        cameras,
+        maxDistanceM: copilotAlertDistanceM
+      });
+      if (res.matchedCamera) {
+        renderCoPilotBanner(res.matchedCamera, res.distanceM);
+        if (res.shouldSpeak) {
+          playSpeedAlertChime();
+          speakThaiSpeedAlert(res.distanceM, res.matchedCamera.speedLimit || 90);
+        }
+      } else {
+        renderCoPilotBanner(null, null);
+      }
+    }
+  }
+
+  function syncCoPilotGpsWatch() {
+    const needWatch = copilotRadarEnabled || copilotFollowEnabled;
+    if (!needWatch) {
+      if (copilotWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(copilotWatchId);
+        copilotWatchId = null;
+      }
+      renderCoPilotBanner(null, null);
+      return;
+    }
+    if (!navigator.geolocation) {
+      showToast('อุปกรณ์ไม่รองรับ GPS สำหรับโหมด Co-Pilot', 'error');
+      return;
+    }
+    if (copilotWatchId === null) {
+      copilotWatchId = navigator.geolocation.watchPosition(
+        handleCoPilotGpsUpdate,
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      );
+    }
+  }
+
+  function loadRadarDistancePref() {
+    try {
+      const v = Number(window.localStorage.getItem(RADAR_DISTANCE_KEY));
+      if ([300, 500, 1000].includes(v)) copilotAlertDistanceM = v;
+    } catch (_) {}
+    document.querySelectorAll('.radar-dist-btn').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.radarDist) === copilotAlertDistanceM);
+    });
+  }
+
+  function updateBatteryRangeRing(showFeedback = true) {
+    if (!rangeRingLayer || !leafletMap || typeof window.L === 'undefined') return;
+    rangeRingLayer.clearLayers();
+    if (!copilotRangeSocPct || copilotRangeSocPct <= 0) return;
+
+    const vehicle = getActiveVehicle();
+    const batteryKwh = Number(vehicle?.specs?.batteryKwh) || 51.9;
+    let kmPerKwh = 6.5;
+    if (vehicle && vehicle.type === 'EV' && typeof Analytics?.computeFuelioMetrics === 'function') {
+      const m = Analytics.computeFuelioMetrics(state.logs, vehicle);
+      if (m?.avgEfficiency && m.avgEfficiency > 2 && m.avgEfficiency < 14) {
+        kmPerKwh = m.avgEfficiency;
+      }
+    }
+    const safeRangeKm = Math.round(batteryKwh * kmPerKwh * (copilotRangeSocPct / 100) * 0.85);
+    const center = lastGpsFix ? [lastGpsFix.lat, lastGpsFix.lng] : [leafletMap.getCenter().lat, leafletMap.getCenter().lng];
+
+    window.L.circle(center, {
+      radius: safeRangeKm * 1000,
+      color: '#10b981',
+      fillColor: '#10b981',
+      fillOpacity: 0.1,
+      weight: 2,
+      dashArray: '8 6'
+    }).addTo(rangeRingLayer);
+
+    if (showFeedback) {
+      showToast(`🔋 แสดงรัศมีแบต ${copilotRangeSocPct}%: วิ่งปลอดภัยประมาณ ${safeRangeKm} กม. (เผื่อสำรอง 15%)`, 'info');
+    }
+  }
+
+  async function requestMapWakeLock() {
+    try {
+      if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+      if (wakeLockSentinel && !wakeLockSentinel.released) return;
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+    } catch (_) {}
+  }
+
+  async function releaseMapWakeLock() {
+    try {
+      if (wakeLockSentinel && !wakeLockSentinel.released) {
+        await wakeLockSentinel.release();
+      }
+      wakeLockSentinel = null;
+    } catch (_) {}
   }
 
   // DC Fast Charge 15-Minute Countdown Timer
@@ -3606,9 +4035,10 @@
   function buildBackupPayload() {
     return {
       ...state,
-      schemaVersion: '1.9.1',
+      schemaVersion: '2.0.0',
       exportedAt: new Date().toISOString(),
       k_custom_stations: loadCustomStations(),
+      k_custom_cameras: loadCustomCameras(),
       k_preset_rates: loadPresetRates()
     };
   }
@@ -3617,10 +4047,18 @@
     if (!parsed || !Array.isArray(parsed.vehicles) || !Array.isArray(parsed.logs)) {
       throw new Error('โครงสร้างไฟล์ JSON ไม่ถูกต้อง');
     }
-    const { k_custom_stations: importedCustomStations, k_preset_rates: importedPresetRates, ...coreState } = parsed;
+    const {
+      k_custom_stations: importedCustomStations,
+      k_custom_cameras: importedCustomCameras,
+      k_preset_rates: importedPresetRates,
+      ...coreState
+    } = parsed;
     state = sanitizeLegacyState(coreState);
     if (Array.isArray(importedCustomStations)) {
       saveCustomStations(importedCustomStations);
+    }
+    if (Array.isArray(importedCustomCameras)) {
+      saveCustomCameras(importedCustomCameras);
     }
     if (importedPresetRates && typeof importedPresetRates === 'object') {
       savePresetRates(importedPresetRates);
@@ -4620,7 +5058,7 @@
       });
     });
 
-    // Map Filters & Center GPS
+    // Map Filters, Operator Chips & Center GPS
     document.querySelectorAll('#map-filter-chips .filter-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         currentMapFilter = chip.dataset.filter;
@@ -4629,6 +5067,155 @@
         });
         renderRadarPoints();
       });
+    });
+
+    document.querySelectorAll('#map-operator-chips .op-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        currentMapOperator = chip.dataset.op || 'all';
+        document.querySelectorAll('#map-operator-chips .op-chip').forEach((c) => {
+          c.classList.toggle('active', c === chip);
+        });
+        renderRadarPoints();
+      });
+    });
+
+    // v2.0.0 Co-Pilot Safety Bar, Legend Toggle, Custom Speed Camera, Follow Mode & Range Ring
+    document.getElementById('btn-toggle-radar')?.addEventListener('click', () => {
+      copilotRadarEnabled = !copilotRadarEnabled;
+      const btn = document.getElementById('btn-toggle-radar');
+      if (btn) {
+        btn.textContent = copilotRadarEnabled ? '🔊 เตือนความเร็ว: เปิด' : '🔊 เตือนความเร็ว: ปิด';
+        btn.classList.toggle('btn-primary', copilotRadarEnabled);
+        btn.classList.toggle('btn-secondary', !copilotRadarEnabled);
+      }
+      if (copilotRadarEnabled) {
+        requestMapWakeLock();
+        playSpeedAlertChime();
+        showToast(`🔊 เปิดโหมดเตือนเขตจำกัดความเร็วล่วงหน้า ${copilotAlertDistanceM} ม. แล้วครับ`, 'success');
+      } else {
+        showToast('ปิดเสียงเตือนความเร็วแล้ว', 'info');
+      }
+      syncCoPilotGpsWatch();
+    });
+
+    document.querySelectorAll('.radar-dist-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dist = Number(btn.dataset.radarDist) || 500;
+        copilotAlertDistanceM = dist;
+        try {
+          window.localStorage.setItem(RADAR_DISTANCE_KEY, String(dist));
+        } catch (_) {}
+        document.querySelectorAll('.radar-dist-btn').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        showToast(`ตั้งระยะเตือนความเร็วล่วงหน้าเป็น ${dist.toLocaleString('th-TH')} เมตร`, 'info');
+      });
+    });
+
+    document.getElementById('btn-follow-gps')?.addEventListener('click', () => {
+      copilotFollowEnabled = !copilotFollowEnabled;
+      const btn = document.getElementById('btn-follow-gps');
+      if (btn) {
+        btn.classList.toggle('active', copilotFollowEnabled);
+        btn.setAttribute('aria-pressed', String(copilotFollowEnabled));
+      }
+      if (copilotFollowEnabled) {
+        requestMapWakeLock();
+        showToast('🎯 เปิดโหมดเกาะติดตำแหน่งรถอัตโนมัติ', 'success');
+      } else {
+        showToast('ปิดโหมดเกาะติดรถแล้ว', 'info');
+      }
+      syncCoPilotGpsWatch();
+    });
+
+    document.getElementById('select-range-ring')?.addEventListener('change', (e) => {
+      copilotRangeSocPct = Number(e.target.value) || 0;
+      updateBatteryRangeRing(true);
+    });
+
+    const toggleLegend = (forceHide = false) => {
+      const card = document.getElementById('map-legend-card');
+      const trig = document.getElementById('btn-map-legend');
+      if (!card) return;
+      const shouldShow = forceHide ? false : card.classList.contains('hidden');
+      card.classList.toggle('hidden', !shouldShow);
+      trig?.setAttribute('aria-expanded', String(shouldShow));
+    };
+    document.getElementById('btn-map-legend')?.addEventListener('click', () => toggleLegend(false));
+    document.getElementById('btn-close-legend')?.addEventListener('click', () => toggleLegend(true));
+
+    // Custom Speed-Limit Camera Pinning Modal (#modal-custom-camera)
+    document.getElementById('btn-add-custom-camera')?.addEventListener('click', () => {
+      if (lastGpsFix) {
+        const latEl = document.getElementById('cc-lat');
+        const lngEl = document.getElementById('cc-lng');
+        const hEl = document.getElementById('cc-heading');
+        if (latEl) latEl.value = lastGpsFix.lat.toFixed(6);
+        if (lngEl) lngEl.value = lastGpsFix.lng.toFixed(6);
+        if (hEl && Number.isFinite(lastGpsFix.headingDeg)) hEl.value = Math.round(lastGpsFix.headingDeg);
+      }
+      openModal('modal-custom-camera');
+    });
+
+    document.getElementById('btn-cc-gps')?.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        showToast('อุปกรณ์ไม่รองรับ GPS', 'error');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const latEl = document.getElementById('cc-lat');
+          const lngEl = document.getElementById('cc-lng');
+          const hEl = document.getElementById('cc-heading');
+          if (latEl) latEl.value = pos.coords.latitude.toFixed(6);
+          if (lngEl) lngEl.value = pos.coords.longitude.toFixed(6);
+          if (hEl && Number.isFinite(pos.coords.heading) && pos.coords.heading >= 0) {
+            hEl.value = Math.round(pos.coords.heading);
+          }
+          showToast('ดึงพิกัด GPS ปัจจุบันสำหรับจุดเตือนความเร็วแล้ว 📍', 'success');
+        },
+        () => showToast('ไม่สามารถดึงพิกัด GPS ได้ กรุณากรอกพิกัดด้วยตนเองครับ', 'warning'),
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    });
+
+    document.getElementById('form-custom-camera')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('cc-name')?.value.trim() || '';
+      const lat = parseFloat(document.getElementById('cc-lat')?.value);
+      const lng = parseFloat(document.getElementById('cc-lng')?.value);
+      const headingRaw = document.getElementById('cc-heading')?.value;
+      const direction = document.getElementById('cc-direction')?.value || 'both';
+      const speedLimit = parseInt(document.getElementById('cc-speed')?.value, 10) || 90;
+      if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+        showToast('กรุณากรอกชื่อจุดและพิกัด Lat / Lng ให้ถูกต้องครับ', 'error');
+        return;
+      }
+      const list = loadCustomCameras();
+      const cam = {
+        id: `custom-cam-${Date.now()}`,
+        name,
+        lat: Number(lat.toFixed(6)),
+        lng: Number(lng.toFixed(6)),
+        headingDeg: headingRaw !== '' && Number.isFinite(Number(headingRaw)) ? Math.round(Number(headingRaw)) : null,
+        direction,
+        speedLimit
+      };
+      list.unshift(cam);
+      saveCustomCameras(list);
+      closeModal('modal-custom-camera');
+      e.target.reset();
+      renderRadarPoints();
+      if (leafletMap) leafletMap.flyTo([cam.lat, cam.lng], 13, { duration: 0.55 });
+      showToast(`📸 ปักจุดเตือนความเร็ว "${cam.name}" (${cam.speedLimit} กม./ชม.) เรียบร้อยแล้ว`, 'success');
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && (currentTab === 'map' || copilotRadarEnabled)) {
+        requestMapWakeLock();
+      } else if (document.visibilityState === 'hidden') {
+        releaseMapWakeLock();
+      }
     });
 
     // v1.9.1 Live Cloud Promo/Mega-Hub Sync & Custom Station Pinning
@@ -4704,6 +5291,13 @@
         e.preventDefault();
         closeStationBottomSheet();
         deleteCustomStationById(delBtn.dataset.deleteCustomStation);
+        return;
+      }
+      const delCamBtn = e.target?.closest?.('[data-delete-custom-camera]');
+      if (delCamBtn) {
+        e.preventDefault();
+        closeStationBottomSheet();
+        deleteCustomCameraById(delCamBtn.dataset.deleteCustomCamera);
         return;
       }
       const radBtn = e.target?.closest?.('[data-sheet-radius-km]');
@@ -5457,6 +6051,15 @@
     applyImportedBackupPayload
   };
 
+  window.SmartFleetCoPilot = {
+    calculateBearingDeg,
+    angleDiffDeg,
+    evaluateDirectionalCameraAlert,
+    loadCustomCameras,
+    saveCustomCameras,
+    updateBatteryRangeRing
+  };
+
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
       navigator.serviceWorker.register('./service-worker.js', { scope: './' }).catch((err) => {
@@ -5472,6 +6075,7 @@
     ensureFirstInstalledTimestamp();
     await loadInitialState();
     bindEvents();
+    loadRadarDistancePref();
     syncPresetRatesUi();
     updateLiveSyncStatusUi();
     updateTimerDisplay();

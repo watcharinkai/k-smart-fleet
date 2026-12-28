@@ -1111,3 +1111,13 @@ body[data-theme="triton"] .pulse-dot {
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
 }
+
+/* v1.9.3 Ensure Master Admin PIN & Portal always stack above mandatory Onboarding */
+#modal-onboarding {
+  z-index: 1200;
+  padding-top: 64px;
+}
+
+.admin-top-modal {
+  z-index: 1350 !important;
+}

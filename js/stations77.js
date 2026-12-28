@@ -1,61 +1,25 @@
 /**
- * K Smart Fleet Hub — Nationwide 77-Province EV Charging Catalog (v1.9.0)
+ * K Smart Fleet Hub — Nationwide 77-Province EV Charging Catalog (v1.9.3)
  * High-Density Southern–Rama 2–BKK/Nonthaburi Corridor + All 77 Official Thai Provinces
- * Includes EVAT Roaming Consortium badges & Budget Off-Peak rate tags. 100% Offline-First.
+ * Verified neutral DC Fast Charge metadata (Official operator tariffs computed dynamically).
  */
 
 window.SmartFleetStations77 = (() => {
   'use strict';
 
   const PROVIDER_STYLES = {
-    'PTT EV Station PluZ': {
-      bg: '#0EA5E9',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 ฿/หน่วย',
-      budgetTag: 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 ฿/หน่วย',
-      roaming: true
-    },
-    'PEA VOLTA': {
-      bg: '#A855F7',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
-      budgetTag: 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.80 ฿/หน่วย',
-      roaming: true
-    },
-    'EleXA EGAT': {
-      bg: '#F59E0B',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.90 ฿/หน่วย',
-      budgetTag: 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 - 5.90 ฿/หน่วย',
-      roaming: true
-    },
-    'Altervim Super Charge': {
-      bg: '#22C55E',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 - 5.80 ฿/หน่วย',
-      budgetTag: 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 - 5.80 ฿/หน่วย',
-      roaming: true
-    },
-    'Evolt': {
-      bg: '#10B981',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 - 5.80 ฿/หน่วย',
-      budgetTag: 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 - 5.80 ฿/หน่วย',
-      roaming: true
-    },
-    'RÊVERSharger': {
-      bg: '#38BDF8',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 - 6.00 ฿/หน่วย',
-      budgetTag: 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 - 5.80 ฿/หน่วย',
-      roaming: true
-    },
-    'Shell Recharge / Charge+': {
-      bg: '#FACC15',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.80 ฿/หน่วย',
-      budgetTag: 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 - 5.80 ฿/หน่วย',
-      roaming: true
-    },
-    'Bluport EV Station': {
-      bg: '#60A5FA',
-      pricing: 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 - 5.80 ฿/หน่วย',
-      budgetTag: 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 - 5.80 ฿/หน่วย',
-      roaming: true
-    }
+    'PTT EV Station PluZ': { bg: '#0EA5E9', roaming: true },
+    'PEA VOLTA': { bg: '#A855F7', roaming: true },
+    'EleXA EGAT': { bg: '#F59E0B', roaming: true },
+    'EleX by EGAT': { bg: '#F59E0B', roaming: true },
+    'Altervim Super Charge': { bg: '#22C55E', roaming: true },
+    'Spark EV': { bg: '#F97316', roaming: true },
+    'MEA EV': { bg: '#FB923C', roaming: true },
+    'EA Anywhere': { bg: '#14B8A6', roaming: true },
+    'Evolt': { bg: '#10B981', roaming: true },
+    'RÊVERSharger': { bg: '#38BDF8', roaming: true },
+    'Shell Recharge / Charge+': { bg: '#FACC15', roaming: true },
+    'Bluport EV Station': { bg: '#60A5FA', roaming: true }
   };
 
   const REGION_META = {
@@ -96,17 +60,17 @@ window.SmartFleetStations77 = (() => {
       kind: 'charger',
       name: `${provider} ${district} (${province})`,
       provider,
+      operator: provider,
       providerBadgeBg: pStyle.bg,
       isRoaming: Boolean(pStyle.roaming),
       roamingTag: 'เครือข่าย Roaming Hub (ใช้แอปหลักร่วมได้)',
-      budgetTag: pStyle.budgetTag,
-      fastHeroTag: `DC ${powerKw} kW (Nevo Q05 ชาร์จไว 15 นาที)`,
+      fastHeroTag: `ตู้ชาร์จเร็วกระแสตรง (DC Fast Charge • ${powerKw} kW)`,
       direction,
       directionLabel,
       powerKw,
+      stallsCount: plugs,
       chargerCount: `ตู้ชาร์จ DC ${stalls} ตู้ (${plugs} หัวชาร์จ CCS2)`,
-      powerSpec: `กำลังไฟสูงสุด: ${powerKw} kW (Nevo Q05 ชาร์จไว 15 นาที)`,
-      pricing: pStyle.pricing,
+      powerSpec: `กำลังไฟสูงสุด: ${powerKw} kW (DC Fast Charge)`,
       connectors: `${stalls} ตู้ DC • ${plugs}× CCS2 (${powerKw} kW)`,
       highway,
       lat,
@@ -120,9 +84,9 @@ window.SmartFleetStations77 = (() => {
     // 1. 🌴 ภาคใต้ (14 จังหวัด — ความหนาแน่นสูงพิเศษ: ชุมพร & สุราษฎร์ธานี)
     // =========================================================================
     // ชุมพร (Chumphon — 8 High-Density Hubs)
-    st('th-cpn-sawi-down', 'south', 'ชุมพร', 'สวี ใกล้ท้องตมใหญ่', 'PTT EV Station PluZ', 120, 2, 'downbound', 'ขาล่อง ใต้', 'ทล.41 กม.28 อ.สวี จ.ชุมพร (ใกล้ท้องตมใหญ่)', 10.2354, 99.0864, 'จุดพักรถหลักใกล้โฮมสเตย์ท้องตมใหญ่ กาแฟ Amazon ห้องน้ำสะอาด'),
-    st('th-cpn-sawi-up', 'south', 'ชุมพร', 'สวี ขาขึ้น', 'PEA VOLTA', 120, 1, 'upbound', 'ขาขึ้น กทม.', 'ทล.41 ฝั่งขาขึ้น กทม. อ.สวี จ.ชุมพร', 10.2580, 99.0925, 'ค่าไฟคุ้มค่า ช่วง Off-Peak เฉลี่ยประหยัดมาก'),
-    st('th-cpn-pathomphon', 'south', 'ชุมพร', 'แยกปฐมพร', 'EleXA EGAT', 180, 2, 'upbound', 'ขาขึ้น กทม.', 'ทล.4 แยกปฐมพร อ.เมือง จ.ชุมพร', 10.4912, 99.1194, 'DC 180kW ชาร์จไวพิเศษ เหมาะกับเจ้าสีหมอก 30–80% ใน 15 นาที'),
+    st('th-cpn-sawi-down', 'south', 'ชุมพร', 'สวี', 'PTT EV Station PluZ', 120, 2, 'downbound', 'ขาล่อง ใต้', 'ทล.41 กม.28 อ.สวี จ.ชุมพร', 10.2354, 99.0864, 'จุดพักรถหลัก อ.สวี ร้านกาแฟ Amazon และห้องน้ำสะอาด'),
+    st('th-cpn-sawi-up', 'south', 'ชุมพร', 'สวี ขาขึ้น', 'PEA VOLTA', 120, 1, 'upbound', 'ขาขึ้น กทม.', 'ทล.41 ฝั่งขาขึ้น กทม. อ.สวี จ.ชุมพร', 10.2580, 99.0925, 'สถานีการไฟฟ้าส่วนภูมิภาค ฝั่งขาขึ้น กทม. อ.สวี'),
+    st('th-cpn-pathomphon', 'south', 'ชุมพร', 'แยกปฐมพร', 'EleXA EGAT', 180, 2, 'upbound', 'ขาขึ้น กทม.', 'ทล.4 แยกปฐมพร อ.เมือง จ.ชุมพร', 10.4912, 99.1194, 'ตู้ชาร์จเร็ว DC 180kW จุดแยกสำคัญสายใต้ (แยกปฐมพร)'),
     st('th-cpn-thungtako', 'south', 'ชุมพร', 'ทุ่งตะโก', 'PEA VOLTA', 120, 2, 'downbound', 'ขาล่อง ใต้', 'ทล.41 อ.ทุ่งตะโก จ.ชุมพร', 10.0954, 99.0762, 'จุดชาร์จสำคัญช่วงกลางระหว่างสวี–หลังสวน สะดวกไม่แออัด'),
     st('th-cpn-altervim-thasae', 'south', 'ชุมพร', 'Lotus ท่าแซะ', 'Altervim Super Charge', 160, 2, 'upbound', 'ขาขึ้น กทม.', 'ทล.4 โลตัส ท่าแซะ จ.ชุมพร', 10.6652, 99.1721, 'จุดชาร์จไว 160kW ในโลตัสท่าแซะ แวะพักซื้อของก่อนขึ้นประจวบฯ'),
     st('th-cpn-lamae', 'south', 'ชุมพร', 'ละแม', 'PTT EV Station PluZ', 120, 2, 'downbound', 'ขาล่อง ใต้', 'ทล.41 อ.ละแม จ.ชุมพร', 9.7661, 99.0882, 'จุดชาร์จก่อนเข้าเขตสุราษฎร์ธานี ร้านค้าและห้องน้ำครบ'),
@@ -194,7 +158,7 @@ window.SmartFleetStations77 = (() => {
     // นนทบุรี (Nonthaburi — 4 High-Density Hubs)
     st('th-nbi-volta-bangyai', 'central', 'นนทบุรี', 'กาญจนาภิเษก บางใหญ่', 'PEA VOLTA', 160, 2, 'upbound', 'วงแหวนตะวันตก', 'ทล.9 กาญจนาภิเษก อ.บางใหญ่ จ.นนทบุรี', 13.8772, 100.4114, 'DC 160kW ใกล้เซ็นทรัลเวสต์เกต เชื่อมสุพรรณฯ–อยุธยา'),
     st('th-nbi-altervim-nakornin', 'central', 'นนทบุรี', 'Lotus นครอินทร์ / พระราม 5', 'Altervim Super Charge', 160, 2, 'upbound', 'นนทบุรี', 'ถ.นครอินทร์–พระราม 5 อ.บางกรวย จ.นนทบุรี', 13.8225, 100.4785, 'DC 160kW ในโลตัสนครอินทร์ สะดวกโซนพระราม 5–ราชพฤกษ์'),
-    st('th-nbi-elexa-egathq', 'central', 'นนทบุรี', 'สำนักงานใหญ่ กฟผ. บางกรวย', 'EleXA EGAT', 300, 4, 'upbound', 'Ultra Fast 300kW', 'สำนักงานใหญ่ กฟผ. อ.บางกรวย จ.นนทบุรี', 13.8124, 100.5062, 'DC 300kW Ultra Fast ชาร์จเจ้าสีหมอกเต็มกำลัง 162kW ใน 15 นาที!'),
+    st('th-nbi-elexa-egathq', 'central', 'นนทบุรี', 'สำนักงานใหญ่ กฟผ. บางกรวย', 'EleX by EGAT', 300, 4, 'upbound', 'Ultra Fast 300kW', 'สำนักงานใหญ่ กฟผ. อ.บางกรวย จ.นนทบุรี', 13.8124, 100.5062, 'สถานีชาร์จเร็ว DC 300kW ภายในพื้นที่สำนักงานใหญ่ กฟผ. บางกรวย'),
     st('th-nbi-pluz-chaiyaphruek', 'central', 'นนทบุรี', 'ชัยพฤกษ์ / ราชพฤกษ์', 'PTT EV Station PluZ', 180, 3, 'upbound', 'นนทบุรีเหนือ', 'ถ.ชัยพฤกษ์–ราชพฤกษ์ อ.ปากเกร็ด จ.นนทบุรี', 13.9185, 100.4562, 'DC 180kW จุดเชื่อมปทุมธานี–บางบัวทอง–แจ้งวัฒนะ'),
 
     // ภาคกลางอีก 11 จังหวัด (ครบ 14 จังหวัดกลาง/กทม.)

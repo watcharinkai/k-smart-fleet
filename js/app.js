@@ -513,8 +513,16 @@
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
 
+    if (tabName !== 'map') {
+      closeStationBottomSheet();
+    }
+
     if (tabName === 'map') {
       initOrRefreshMap();
+      const regChips = document.getElementById('map-region-chips');
+      const fltChips = document.getElementById('map-filter-chips');
+      if (regChips) regChips.scrollLeft = 0;
+      if (fltChips) fltChips.scrollLeft = 0;
     } else if (tabName === 'trips') {
       renderTripsTab();
     } else if (tabName === 'garage') {
@@ -1022,6 +1030,9 @@
   const LIVE_STATIONS_SYNCED_AT_KEY = 'k_live_stations_synced_at';
   const CUSTOM_STATIONS_KEY = 'k_custom_stations';
   let hasAutoSyncedLiveStations = false;
+  let selectedStationId = null;
+  let stationMarkerMap = new Map();
+  let lastMarkerClickAt = 0;
 
   const LIVE_OPERATOR_COLORS = {
     'PTT EV Station PluZ': '#0EA5E9',
@@ -1521,12 +1532,196 @@
     }
   }
 
+  function isStationBottomSheetOpen() {
+    const sheet = document.getElementById('station-bottom-sheet');
+    return Boolean(sheet && !sheet.classList.contains('hidden'));
+  }
+
+  function highlightSelectedMarker(stationId) {
+    document.querySelectorAll('#radar-map .custom-map-pin-selected').forEach((el) => {
+      el.classList.remove('custom-map-pin-selected');
+    });
+    selectedStationId = stationId || null;
+    if (!selectedStationId) return;
+    const marker = stationMarkerMap.get(selectedStationId);
+    const pinEl = marker?.getElement?.()?.querySelector('.custom-map-pin');
+    if (pinEl) pinEl.classList.add('custom-map-pin-selected');
+  }
+
+  function closeStationBottomSheet() {
+    const sheet = document.getElementById('station-bottom-sheet');
+    if (sheet) sheet.classList.add('hidden');
+    highlightSelectedMarker(null);
+  }
+
+  function openStationBottomSheet(p, { pan = true } = {}) {
+    if (!p) return;
+    const sheet = document.getElementById('station-bottom-sheet');
+    const body = document.getElementById('station-bottom-sheet-body');
+    if (!sheet || !body) return;
+
+    const isCam = p.kind === 'camera';
+    const isCustom = p.isCustom === true;
+    const isMegaOrPromo = !isCam && (p.isMegaHub === true || p.isPromo === true || (Number(p.stallsCount) || 0) >= 10);
+    const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+
+    // Deduplicated promo/mega highlight badge (rendered ONCE only)
+    const promoHighlightText = isMegaOrPromo
+      ? (p.promoRateText || `🏢 Mega Hub ${p.stallsCount || 10} หัวชาร์จ`).trim()
+      : '';
+    const noteTrimmed = (p.note || '').trim();
+    const showNote = Boolean(noteTrimmed && noteTrimmed !== promoHighlightText && !promoHighlightText.includes(noteTrimmed));
+    const showStandardPricing = Boolean(!isMegaOrPromo && !isCustom && p.pricing);
+
+    if (isCam) {
+      body.innerHTML = `
+        <div class="space-y-2.5 pr-10">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-red-900/90 text-red-200 border border-red-500">
+              📸 กล้องความเร็ว • ${escapeHtml(p.directionLabel)}
+            </span>
+          </div>
+          <h3 class="text-base font-extrabold text-white leading-snug">${escapeHtml(p.name)}</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">📍 ${escapeHtml(p.highway)}</p>
+        </div>
+        <div class="rounded-xl bg-[#16203a] border border-red-500/70 px-3 py-2.5 text-sm font-extrabold text-red-300">
+          จำกัดความเร็วสูงสุด: ${p.speedLimit} กม./ชม.
+        </div>
+        ${showNote ? `<p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(noteTrimmed)}</p>` : ''}
+        <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+           class="btn-primary w-full text-sm no-underline">
+          🧭 นำทางด้วย Google Maps
+        </a>
+      `;
+    } else {
+      const customBadge = isCustom
+        ? `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ หมุดบันทึกเอง</span>`
+        : '';
+      const providerBadge = `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#0EA5E9'};">${escapeHtml(p.provider || 'DC Fast Charge')}</span>`;
+      const dirBadge = `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-100 border border-slate-600">${escapeHtml(p.directionLabel)}</span>`;
+      const promoBadgeHtml = promoHighlightText
+        ? `<div class="rounded-xl px-3 py-2 text-xs font-extrabold bg-orange-950/90 text-orange-200 border border-orange-500/80 leading-snug">
+             ${escapeHtml(promoHighlightText)}
+           </div>`
+        : '';
+      const budgetBadgeHtml = !isMegaOrPromo && !isCustom
+        ? `<div class="rounded-xl px-3 py-1.5 text-xs font-bold bg-emerald-950/85 text-emerald-200 border border-emerald-500/70 leading-snug">
+             💰 ${escapeHtml(p.budgetTag || 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 - 5.80 ฿/หน่วย')}
+           </div>`
+        : '';
+      const customActionsHtml = isCustom
+        ? `<div class="grid grid-cols-2 gap-2.5 pt-1">
+             <button type="button" data-edit-custom-station="${escapeHtml(p.id)}" class="btn-secondary text-xs border-amber-400/50 text-amber-200">
+               ✏️ แก้ไข
+             </button>
+             <button type="button" data-delete-custom-station="${escapeHtml(p.id)}" class="btn-danger text-xs">
+               🗑️ ลบหมุดนี้
+             </button>
+           </div>`
+        : '';
+
+      body.innerHTML = `
+        <div class="space-y-1.5 pr-10">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${customBadge}
+            ${providerBadge}
+            ${dirBadge}
+          </div>
+          <h3 class="text-base font-extrabold text-white leading-snug">${escapeHtml(p.name)}</h3>
+          <p class="text-xs text-slate-300 leading-relaxed">📍 ${escapeHtml(p.highway)}</p>
+        </div>
+
+        <div class="space-y-2">
+          ${promoBadgeHtml}
+          <div class="rounded-xl px-3 py-1.5 text-xs font-extrabold bg-sky-950/90 text-sky-200 border border-sky-400/70 leading-snug">
+            ⚡ ${escapeHtml(p.fastHeroTag || `DC ${p.powerKw} kW (Nevo Q05 ชาร์จไว 15 นาที)`)}
+          </div>
+          ${budgetBadgeHtml}
+          ${
+            !isCustom && p.isRoaming !== false
+              ? `<div class="rounded-xl px-3 py-1.5 text-xs font-bold bg-indigo-950/85 text-indigo-200 border border-indigo-400/70 leading-snug">
+                   🌐 ${escapeHtml(p.roamingTag || 'เครือข่าย Roaming Hub (ใช้แอปหลักร่วมได้)')}
+                 </div>`
+              : ''
+          }
+        </div>
+
+        <div class="rounded-xl bg-[#16203a] border border-slate-700 px-3 py-2.5 space-y-1 text-xs">
+          <div class="font-bold text-white">🔌 ${escapeHtml(p.chargerCount || p.connectors || `${p.stallsCount || 4} หัวชาร์จ CCS2`)}</div>
+          ${showStandardPricing ? `<div class="text-slate-300">${escapeHtml(p.pricing)}</div>` : ''}
+          ${showNote ? `<div class="text-slate-300 leading-relaxed">${escapeHtml(noteTrimmed)}</div>` : ''}
+        </div>
+
+        <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+           class="btn-primary w-full text-sm no-underline">
+          🧭 นำทางด้วย Google Maps
+        </a>
+        ${customActionsHtml}
+      `;
+    }
+
+    sheet.classList.remove('hidden');
+    highlightSelectedMarker(p.id);
+
+    if (pan && leafletMap) {
+      leafletMap.panTo([p.lat, p.lng], { animate: true, duration: 0.45 });
+    }
+  }
+
+  function openRadiusBottomSheet(lat, lng, radiusKm, totalFound, statusNote = '') {
+    const sheet = document.getElementById('station-bottom-sheet');
+    const body = document.getElementById('station-bottom-sheet-body');
+    if (!sheet || !body) return;
+
+    const gmapsNearbyUrl = `https://www.google.com/maps/search/EV+charging+station/@${lat.toFixed(5)},${lng.toFixed(5)},13z`;
+    highlightSelectedMarker(null);
+
+    body.innerHTML = `
+      <div class="space-y-1.5 pr-10">
+        <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/50">
+          📍 ค้นหารอบพิกัดที่แตะ
+        </div>
+        <h3 class="text-base font-extrabold text-white leading-snug">ค้นหาจุดชาร์จรัศมี ${radiusKm} กม.</h3>
+        <p class="text-xs text-slate-300 mono-nums">พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}</p>
+      </div>
+
+      <div class="rounded-xl bg-[#16203a] border border-slate-700 px-3 py-2.5 space-y-1">
+        <div class="text-xs font-extrabold text-emerald-300">
+          ${totalFound > 0 ? `พบจุดชาร์จในรัศมี ${totalFound} แห่ง (แสดงด้านล่าง)` : 'ไม่พบในรัศมี — แสดง 3 สถานีหลักที่ใกล้ที่สุดด้านล่าง'}
+        </div>
+        ${statusNote ? `<div class="text-[11px] text-slate-300">${escapeHtml(statusNote)}</div>` : ''}
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class="sheet-radius-btn ${radiusKm === 5 ? 'btn-primary' : 'btn-secondary'} text-xs" data-sheet-radius-km="5">
+          รัศมี 5 กม.
+        </button>
+        <button type="button" class="sheet-radius-btn ${radiusKm === 10 ? 'btn-primary' : 'btn-secondary'} text-xs" data-sheet-radius-km="10">
+          รัศมี 10 กม.
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <button type="button" data-pin-custom-lat="${lat.toFixed(5)}" data-pin-custom-lng="${lng.toFixed(5)}"
+                class="w-full min-h-[48px] rounded-2xl font-extrabold text-sm text-slate-950 flex items-center justify-center gap-2 border-none cursor-pointer"
+                style="background: linear-gradient(135deg, #F59E0B, #FBBF24);">
+          📌 บันทึกจุดนี้เป็นสถานีชาร์จ
+        </button>
+        <a href="${gmapsNearbyUrl}" target="_blank" rel="noopener noreferrer"
+           class="btn-primary w-full text-sm no-underline">
+          🔍 ค้นหารอบจุดนี้ใน Google Maps
+        </a>
+      </div>
+    `;
+
+    sheet.classList.remove('hidden');
+  }
+
   function renderTapSearchOverlay(statusNote = '') {
     if (!activeTapSearch || !leafletMap || !tapSearchLayer || typeof window.L === 'undefined') return;
     tapSearchLayer.clearLayers();
 
     const { lat, lng, radiusKm, overpassStations } = activeTapSearch;
-    const gmapsNearbyUrl = `https://www.google.com/maps/search/EV+charging+station/@${lat.toFixed(5)},${lng.toFixed(5)},13z`;
 
     // Glowing radius circle
     window.L.circle([lat, lng], {
@@ -1551,29 +1746,14 @@
       iconAnchor: [18, 18]
     });
 
-    const popupHtml = `
-      <div style="width:100%;box-sizing:border-box;font-family:'Prompt',sans-serif;line-height:1.45;color:#ffffff;">
-        <div style="font-weight:800;font-size:14.5px;color:#38bdf8;margin-bottom:4px;padding-right:26px;">📍 ค้นหาจุดชาร์จรัศมี ${radiusKm} กม.</div>
-        <div style="font-size:12px;color:#e2e8f0;margin-bottom:6px;">พิกัด: ${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
-        <div style="background:#16203a;border:1px solid #334155;border-radius:10px;padding:7px 9px;font-size:12.5px;color:#6ee7b7;font-weight:700;margin-bottom:8px;">
-          ${totalFound > 0 ? `พบจุดชาร์จในรัศมี ${totalFound} แห่ง` : 'ไม่พบในรัศมี — แสดง 3 สถานีหลักที่ใกล้ที่สุดด้านล่าง'}
-          ${statusNote ? `<div style="color:#cbd5e1;font-size:11px;font-weight:500;margin-top:3px;">${escapeHtml(statusNote)}</div>` : ''}
-        </div>
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <button type="button" data-pin-custom-lat="${lat.toFixed(5)}" data-pin-custom-lng="${lng.toFixed(5)}"
-             style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;background:linear-gradient(135deg,#F59E0B,#FBBF24);color:#06101F;font-weight:800;padding:8px 12px;border-radius:12px;border:none;cursor:pointer;font-size:13px;font-family:'Prompt',sans-serif;box-sizing:border-box;">
-            📌 บันทึกจุดนี้เป็นสถานีชาร์จ
-          </button>
-          <a href="${gmapsNearbyUrl}" target="_blank" rel="noopener noreferrer"
-             style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;background:linear-gradient(135deg,#10B981,#38BDF8);color:#06101F;font-weight:800;padding:8px 12px;border-radius:12px;text-decoration:none;font-size:13px;box-sizing:border-box;">
-            🔍 ค้นหาจุดชาร์จรอบจุดนี้ใน Google Maps
-          </a>
-        </div>
-      </div>
-    `;
+    const pin = window.L.marker([lat, lng], { icon: pinIcon }).addTo(tapSearchLayer);
+    pin.on('click', () => {
+      lastMarkerClickAt = Date.now();
+      openRadiusBottomSheet(lat, lng, radiusKm, totalFound, statusNote);
+    });
 
-    const pin = window.L.marker([lat, lng], { icon: pinIcon }).bindPopup(popupHtml, { maxWidth: 320, autoPanPaddingTopLeft: [52, 14], autoPanPaddingBottomRight: [14, 14] }).addTo(tapSearchLayer);
-    pin.openPopup();
+    // Open clean Google Maps-style Bottom Sheet instead of overflowing Leaflet popup
+    openRadiusBottomSheet(lat, lng, radiusKm, totalFound, statusNote);
 
     // Update status bar
     const bar = document.getElementById('map-radius-bar');
@@ -1624,8 +1804,10 @@
         leafletMap = window.L.map('radar-map', {
           center: view.center,
           zoom: view.zoom,
-          zoomControl: true
+          zoomControl: false
         });
+        // v1.9.2 Top-right zoom control so labels & pins stay unobstructed
+        window.L.control.zoom({ position: 'topright' }).addTo(leafletMap);
         window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 18,
           attribution: '&copy; OpenStreetMap contributors'
@@ -1647,11 +1829,15 @@
         }
         tapSearchLayer = window.L.layerGroup().addTo(leafletMap);
 
-        // v1.8.0 Tap anywhere on empty map to find nearby EV chargers (ignore clicks on clusters/markers/popups)
+        // v1.9.2 Tap empty map: close Bottom Sheet if open; otherwise open Radius Search in Bottom Sheet
         leafletMap.on('click', (e) => {
-          if (Date.now() - lastClusterClickAt < 450) return;
+          if (Date.now() - lastClusterClickAt < 450 || Date.now() - lastMarkerClickAt < 350) return;
           const target = e.originalEvent && e.originalEvent.target;
-          if (target && typeof target.closest === 'function' && target.closest('.marker-cluster, .leaflet-marker-icon, .leaflet-popup, .leaflet-control')) {
+          if (target && typeof target.closest === 'function' && target.closest('.marker-cluster, .leaflet-marker-icon, .leaflet-control')) {
+            return;
+          }
+          if (isStationBottomSheetOpen()) {
+            closeStationBottomSheet();
             return;
           }
           handleMapTapSearch(e.latlng.lat, e.latlng.lng, currentSearchRadiusKm);
@@ -1677,9 +1863,10 @@
     const countBadge = document.getElementById('radar-count-badge');
     if (countBadge) countBadge.textContent = `${points.length} จุด`;
 
-    // Update Leaflet Markers
+    // Update Leaflet Markers (v1.9.2 Google Maps-Style Bottom Sheet on marker tap, no cramped popups)
     if (leafletMap && markersLayer && typeof window.L !== 'undefined') {
       markersLayer.clearLayers();
+      stationMarkerMap = new Map();
       points.forEach((p) => {
         const isCam = p.kind === 'camera';
         const isCustom = p.isCustom === true;
@@ -1694,106 +1881,32 @@
           ? '#38BDF8'
           : '#10B981';
         const pinGlyph = isCam ? '📸' : isCustom ? '⭐' : isMegaOrPromo ? '🔥' : '⚡';
-        const pinClass = isCustom
-          ? 'custom-map-pin custom-map-pin-custom'
-          : isMegaOrPromo
-          ? 'custom-map-pin custom-map-pin-mega'
-          : 'custom-map-pin';
+        const selectedCls = p.id === selectedStationId ? ' custom-map-pin-selected' : '';
+        const pinClass = `${
+          isCustom
+            ? 'custom-map-pin custom-map-pin-custom'
+            : isMegaOrPromo
+            ? 'custom-map-pin custom-map-pin-mega'
+            : 'custom-map-pin'
+        }${selectedCls}`;
 
         const icon = window.L.divIcon({
           className: '',
-          html: `<div class="${pinClass}" style="width:34px;height:34px;background:${bgStyle};color:#06101F;">${pinGlyph}</div>`,
+          html: `<div class="${pinClass}" data-station-pin-id="${escapeHtml(p.id)}" style="width:34px;height:34px;background:${bgStyle};color:#06101F;">${pinGlyph}</div>`,
           iconSize: [34, 34],
           iconAnchor: [17, 17]
         });
 
-        const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
-        const customBadgeHtml = isCustom
-          ? `<span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#F59E0B;color:#06101F;">⭐ หมุดบันทึกเอง</span>`
-          : '';
-        const megaPromoBadgeHtml = isMegaOrPromo
-          ? `<div style="font-size:11px;font-weight:800;padding:3px 7px;border-radius:7px;background:#7c2d12;color:#fed7aa;border:1px solid #f97316;">
-               ${escapeHtml(p.promoRateText || `🏢 Mega Hub ${p.stallsCount || 10} หัวชาร์จ`)}
-             </div>`
-          : '';
-        const customActionsHtml = isCustom
-          ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
-               <button type="button" data-edit-custom-station="${escapeHtml(p.id)}"
-                 style="min-height:42px;border-radius:10px;background:#1e293b;color:#fde68a;border:1px solid #f59e0b;font-weight:700;font-size:12px;cursor:pointer;font-family:'Prompt',sans-serif;">
-                 ✏️ แก้ไข
-               </button>
-               <button type="button" data-delete-custom-station="${escapeHtml(p.id)}"
-                 style="min-height:42px;border-radius:10px;background:#450a0a;color:#fecaca;border:1px solid #ef4444;font-weight:700;font-size:12px;cursor:pointer;font-family:'Prompt',sans-serif;">
-                 🗑️ ลบหมุดนี้
-               </button>
-             </div>`
-          : '';
+        const marker = window.L.marker([p.lat, p.lng], { icon })
+          .bindTooltip(escapeHtml(p.name), { direction: 'top', offset: [0, -18], opacity: 1 });
 
-        const popupHtml = isCam
-          ? `
-          <div style="width:100%;box-sizing:border-box;font-family:'Prompt',sans-serif;line-height:1.5;color:#ffffff;">
-            <div style="display:inline-block;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;margin-bottom:6px;">
-              📸 กล้องความเร็ว • ${escapeHtml(p.directionLabel)}
-            </div>
-            <div style="font-weight:800;font-size:15px;color:#ffffff;margin-bottom:4px;padding-right:20px;">${escapeHtml(p.name)}</div>
-            <div style="font-size:12px;color:#e2e8f0;margin-bottom:6px;">📍 ${escapeHtml(p.highway)}</div>
-            <div style="background:#16203a;border:1px solid #ef4444;border-radius:10px;padding:7px 9px;font-size:13px;color:#fca5a5;font-weight:800;margin-bottom:6px;">จำกัดความเร็วสูงสุด: ${p.speedLimit} กม./ชม.</div>
-            <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">${escapeHtml(p.note)}</div>
-            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
-               style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;background:#38BDF8;color:#06101F;font-weight:800;padding:10px 12px;border-radius:12px;text-decoration:none;font-size:13px;box-sizing:border-box;">
-              🧭 นำทางด้วย Google Maps
-            </a>
-          </div>
-        `
-          : `
-          <div style="width:100%;box-sizing:border-box;font-family:'Prompt',sans-serif;line-height:1.42;color:#ffffff;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:5px;padding-right:26px;">
-              ${customBadgeHtml}
-              <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:${p.providerBadgeBg || '#0EA5E9'};color:#06101F;">
-                ${escapeHtml(p.provider || 'DC Fast Charge')}
-              </span>
-              <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#1e293b;color:#f8fafc;border:1px solid #475569;">
-                ${escapeHtml(p.directionLabel)}
-              </span>
-            </div>
-            <div style="font-weight:800;font-size:14px;color:#ffffff;margin-bottom:3px;">${escapeHtml(p.name)}</div>
-            <div style="font-size:11.5px;color:#e2e8f0;margin-bottom:6px;">📍 ${escapeHtml(p.highway)}</div>
-            <div style="display:flex;flex-direction:column;gap:3px;margin-bottom:6px;">
-              ${megaPromoBadgeHtml}
-              <div style="font-size:11px;font-weight:800;padding:3px 7px;border-radius:7px;background:#0c4a6e;color:#bae6fd;border:1px solid #38bdf8;">
-                ⚡ ${escapeHtml(p.fastHeroTag || `DC ${p.powerKw} kW (Nevo Q05 ชาร์จไว 15 นาที)`)}
-              </div>
-              ${
-                !isMegaOrPromo
-                  ? `<div style="font-size:11px;font-weight:700;padding:3px 7px;border-radius:7px;background:#064e3b;color:#a7f3d0;border:1px solid #10b981;">
-                       💰 ${escapeHtml(p.budgetTag || 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 - 5.80 ฿/หน่วย')}
-                     </div>`
-                  : ''
-              }
-              ${
-                !isCustom && p.isRoaming !== false
-                  ? `<div style="font-size:11px;font-weight:700;padding:3px 7px;border-radius:7px;background:#1e1b4b;color:#c7d2fe;border:1px solid #818cf8;">
-                       🌐 ${escapeHtml(p.roamingTag || 'เครือข่าย Roaming Hub (ใช้แอปหลักร่วมได้)')}
-                     </div>`
-                  : ''
-              }
-            </div>
-            <div style="background:#16203a;border:1px solid #334155;border-radius:10px;padding:6px 8px;margin-bottom:7px;font-size:11.5px;">
-              <div style="color:#ffffff;font-weight:700;margin-bottom:2px;">🔌 ${escapeHtml(p.chargerCount || p.connectors)}</div>
-              <div style="color:#cbd5e1;font-weight:500;">${escapeHtml(p.pricing || 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 - 5.80 ฿/หน่วย')}</div>
-            </div>
-            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
-               style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;background:linear-gradient(135deg,#10B981,#38BDF8);color:#06101F;font-weight:800;padding:8px 12px;border-radius:12px;text-decoration:none;font-size:13px;box-sizing:border-box;">
-              🧭 นำทางด้วย Google Maps
-            </a>
-            ${customActionsHtml}
-          </div>
-        `;
+        marker.on('click', () => {
+          lastMarkerClickAt = Date.now();
+          openStationBottomSheet(p, { pan: true });
+        });
 
-        window.L.marker([p.lat, p.lng], { icon })
-          .bindTooltip(escapeHtml(p.name), { direction: 'top', offset: [0, -18], opacity: 1 })
-          .bindPopup(popupHtml, { maxWidth: 320, autoPanPaddingTopLeft: [52, 14], autoPanPaddingBottomRight: [14, 14] })
-          .addTo(markersLayer);
+        marker.addTo(markersLayer);
+        stationMarkerMap.set(p.id, marker);
       });
     }
 
@@ -1864,7 +1977,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex gap-2">
-                <button type="button" class="btn-secondary text-xs px-3 shrink-0" data-focus-pin="${p.lat},${p.lng}">
+                <button type="button" class="btn-secondary text-xs px-3 shrink-0" data-focus-pin="${p.lat},${p.lng}" data-focus-id="${escapeHtml(p.id)}">
                   🎯 ดูบนแผนที่
                 </button>
                 <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="touch-btn btn-primary text-xs flex-1 no-underline">
@@ -1892,9 +2005,14 @@
     listEl.querySelectorAll('[data-focus-pin]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [lat, lng] = btn.dataset.focusPin.split(',').map(Number);
+        const focusId = btn.dataset.focusId;
+        const found = points.find((item) => item.id === focusId);
         if (leafletMap) {
           leafletMap.setView([lat, lng], 13, { animate: true });
-          document.getElementById('radar-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document.getElementById('radar-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        if (found) {
+          openStationBottomSheet(found, { pan: false });
         }
       });
     });
@@ -4281,12 +4399,13 @@
       );
     });
 
-    // Event delegation for Leaflet popup actions (Pin from Tap-Search / Edit / Delete Custom Station)
-    document.getElementById('radar-map')?.addEventListener('click', (e) => {
+    // v1.9.2 Station Bottom Sheet Close & Delegated Actions
+    document.getElementById('btn-close-station-sheet')?.addEventListener('click', closeStationBottomSheet);
+    document.getElementById('station-bottom-sheet')?.addEventListener('click', (e) => {
       const pinBtn = e.target?.closest?.('[data-pin-custom-lat]');
       if (pinBtn) {
         e.preventDefault();
-        e.stopPropagation();
+        closeStationBottomSheet();
         openCustomStationModal({
           lat: parseFloat(pinBtn.dataset.pinCustomLat),
           lng: parseFloat(pinBtn.dataset.pinCustomLng)
@@ -4296,16 +4415,25 @@
       const editBtn = e.target?.closest?.('[data-edit-custom-station]');
       if (editBtn) {
         e.preventDefault();
-        e.stopPropagation();
         const found = loadCustomStations().find((s) => s.id === editBtn.dataset.editCustomStation);
-        if (found) openCustomStationModal(found);
+        if (found) {
+          closeStationBottomSheet();
+          openCustomStationModal(found);
+        }
         return;
       }
       const delBtn = e.target?.closest?.('[data-delete-custom-station]');
       if (delBtn) {
         e.preventDefault();
-        e.stopPropagation();
+        closeStationBottomSheet();
         deleteCustomStationById(delBtn.dataset.deleteCustomStation);
+        return;
+      }
+      const radBtn = e.target?.closest?.('[data-sheet-radius-km]');
+      if (radBtn && activeTapSearch) {
+        e.preventDefault();
+        const km = Number(radBtn.dataset.sheetRadiusKm) || 10;
+        handleMapTapSearch(activeTapSearch.lat, activeTapSearch.lng, km);
       }
     });
 

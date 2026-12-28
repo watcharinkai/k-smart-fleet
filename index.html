@@ -68,8 +68,8 @@
   </aside>
 
   <!-- Top App Header -->
-  <header class="sticky top-0 z-50 backdrop-blur-lg bg-slate-950/75 border-b border-white/10">
-    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
+  <header class="sticky top-0 z-50 backdrop-blur-lg bg-slate-950/80 border-b border-white/10">
+    <div class="max-w-5xl mx-auto px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2.5">
       <div class="flex items-center gap-2.5 min-w-0 flex-1">
         <div id="app-logo" class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-base shadow-lg shrink-0 cursor-pointer select-none active:scale-95 transition-transform"
              style="background: var(--fab-gradient); color: #06101F;" aria-label="K Smart Fleet">
@@ -83,12 +83,12 @@
               <span id="network-pill-text" class="hidden sm:inline">พร้อมใช้งาน</span>
             </span>
           </div>
-          <p class="text-[10.5px] sm:text-[11px] text-slate-400 leading-tight truncate">ไพลินคู่ใจครูไก่ • สมุดพกดูแลรถอัจฉริยะ</p>
+          <p id="header-subtitle" class="text-[11px] text-slate-300 leading-tight whitespace-nowrap">สมุดพกดูแลรถอัจฉริยะ</p>
         </div>
       </div>
 
       <div class="flex items-center shrink-0">
-        <button id="btn-open-sos" type="button" class="btn-danger px-2.5 sm:px-3.5 text-xs rounded-full gap-1 shrink-0 whitespace-nowrap" aria-label="เปิดคู่มือและเบอร์โทรฉุกเฉิน">
+        <button id="btn-open-sos" type="button" class="btn-danger header-sos-btn rounded-full gap-1 shrink-0 whitespace-nowrap" aria-label="เปิดคู่มือและเบอร์โทรฉุกเฉิน">
           <span aria-hidden="true">🚨</span>
           <span>ฉุกเฉิน</span>
         </button>
@@ -257,8 +257,8 @@
           </div>
         </div>
 
-        <!-- Quick Region Filter Pills -->
-        <div id="map-region-chips" class="flex items-center space-x-2 overflow-x-auto no-scrollbar py-1 whitespace-nowrap">
+        <!-- Quick Region Filter Pills (Top breathing room + flex-start anti-clipping) -->
+        <div id="map-region-chips" class="chip-row map-chip-strip-top">
           <button type="button" class="filter-chip active" data-region="all">🇹🇭 ทั้ง 77 จังหวัด</button>
           <button type="button" class="filter-chip" data-region="south">🌴 ใต้</button>
           <button type="button" class="filter-chip" data-region="north">🏔️ เหนือ</button>
@@ -1357,6 +1357,19 @@
       </form>
     </div>
   </div>
+
+  <!-- =======================================================================
+       v1.9.2 GOOGLE MAPS-STYLE STATION BOTTOM SHEET (#station-bottom-sheet)
+       ======================================================================= -->
+  <aside id="station-bottom-sheet" class="station-bottom-sheet hidden" role="dialog" aria-modal="false" aria-label="รายละเอียดสถานีชาร์จ">
+    <div class="station-sheet-handle-row">
+      <div class="station-sheet-handle" aria-hidden="true"></div>
+      <button id="btn-close-station-sheet" type="button" class="station-sheet-close-btn" aria-label="ปิดรายละเอียดสถานี">✕</button>
+    </div>
+    <div id="station-bottom-sheet-body" class="space-y-3">
+      <!-- Rendered dynamically by app.js -->
+    </div>
+  </aside>
 
   <!-- Application Modules -->
   <script src="./js/analytics.js"></script>

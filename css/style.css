@@ -276,6 +276,15 @@ input[type="checkbox"].custom-check {
   cursor: pointer;
 }
 
+/* v1.9.2 Balanced Compact Header Emergency Button */
+.header-sos-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+
 /* Inputs */
 .cockpit-input {
   width: 100%;
@@ -732,10 +741,97 @@ body[data-theme="emerald"] {
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.42), 0 5px 16px rgba(0, 0, 0, 0.6) !important;
 }
 
+.custom-map-pin-selected {
+  transform: scale(1.22);
+  border: 3px solid #00e5ff !important;
+  box-shadow: 0 0 0 6px rgba(0, 229, 255, 0.35), 0 8px 22px rgba(0, 0, 0, 0.75) !important;
+  z-index: 900 !important;
+}
+
+.leaflet-top.leaflet-right {
+  margin-top: 6px;
+  margin-right: 6px;
+}
+
+/* v1.9.2 Google Maps-Style Full-Width Station Bottom Sheet */
+.station-bottom-sheet {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  z-index: 860;
+  width: 100%;
+  max-width: 720px;
+  max-height: calc(100vh - 148px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #0b1329;
+  border-top: 2px solid #00e5ff;
+  border-left: 1px solid rgba(0, 229, 255, 0.22);
+  border-right: 1px solid rgba(0, 229, 255, 0.22);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.82);
+  padding: 10px 16px 16px;
+  box-sizing: border-box;
+  color: #ffffff;
+  animation: sheetSlideUp 0.22s ease;
+}
+
+.station-bottom-sheet * {
+  box-sizing: border-box;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+.station-sheet-handle-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  margin-bottom: 4px;
+}
+
+.station-sheet-handle {
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.55);
+}
+
+.station-sheet-close-btn {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 1.5px solid rgba(0, 229, 255, 0.55);
+  color: #f8fafc;
+  font-size: 18px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.station-sheet-close-btn:active {
+  transform: scale(0.94);
+}
+
 #map-region-chips,
 #map-filter-chips {
   max-width: 100%;
   min-width: 0;
+}
+
+.map-chip-strip-top {
+  margin-top: 10px;
+  padding-top: 6px;
 }
 
 /* v1.9.0 High-Contrast Cockpit MarkerCluster Styling (immune to 0px pane max-width collapse) */
@@ -795,14 +891,19 @@ body[data-theme="emerald"] {
   background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%) !important;
 }
 
-/* Filter Chips Row */
+/* Filter Chips Row (v1.9.2 flex-start + padding anti-clipping) */
 .chip-row {
   display: flex;
+  align-items: center;
+  justify-content: flex-start;
   gap: 8px;
+  width: 100%;
   max-width: 100%;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 4px 12px;
+  scroll-padding-left: 12px;
   scrollbar-width: none;
+  box-sizing: border-box;
 }
 
 #garage-subtabs {

@@ -1096,9 +1096,13 @@
   const LIVE_STATIONS_CACHE_KEY = 'k_live_stations_cache';
   const LIVE_STATIONS_SYNCED_AT_KEY = 'k_live_stations_synced_at';
   const LIVE_STATIONS_SCHEMA_KEY = 'k_live_stations_schema';
-  const LIVE_STATIONS_SCHEMA_VERSION = '2.0.2';
+  const LIVE_STATIONS_SCHEMA_VERSION = '2.1.0';
+  const NATIONWIDE_DATA_URL = './data/thailand-stations.json';
   const CUSTOM_STATIONS_KEY = 'k_custom_stations';
   let hasAutoSyncedLiveStations = false;
+  let nationwidePointsCache = null;
+  let nationwideLoadPromise = null;
+  let stationListLimit = 30;
   let selectedStationId = null;
   let stationMarkerMap = new Map();
   let lastMarkerClickAt = 0;
@@ -1146,7 +1150,8 @@
 
   function getOfficialTariffInfo(station) {
     const op = String(station?.operator || station?.provider || '').toLowerCase();
-    const kw = Number(station?.powerKw) || 120;
+    const maxDc = getMaxDcPowerKw(station);
+    const kw = maxDc !== null ? maxDc : Number.isFinite(Number(station?.powerKw)) && Number(station?.powerKw) > 0 ? Number(station.powerKw) : 120;
     if (/pea|volta/.test(op)) return OFFICIAL_TARIFFS.peaVolta(kw);
     if (/ptt|pluz/.test(op)) return OFFICIAL_TARIFFS.pttPluz(kw);
     if (/elex|egat/.test(op)) return OFFICIAL_TARIFFS.elexEgat(station);
@@ -1252,11 +1257,85 @@
     return n > 0 && n <= 100 ? n : null;
   }
 
+  function parseVerifiedPowerKw(val) {
+    if (val === null || val === undefined || val === '') return null;
+    if (typeof val === 'number') {
+      return Number.isFinite(val) && val >= 2 && val <= 1000 ? Math.round(val) : null;
+    }
+    const s = String(val).trim();
+    const kwMatch = s.match(/(\d+(?:\.\d+)?)\s*(kw|kilowatt)/i);
+    if (kwMatch) {
+      const v = Math.round(parseFloat(kwMatch[1]));
+      return v >= 2 && v <= 1000 ? v : null;
+    }
+    const wMatch = s.match(/(\d+(?:\.\d+)?)\s*w\b/i);
+    if (wMatch) {
+      const v = Math.round(parseFloat(wMatch[1]) / 1000);
+      return v >= 2 && v <= 1000 ? v : null;
+    }
+    if (/^\d+(?:\.\d+)?$/.test(s)) {
+      let n = parseFloat(s);
+      if (n >= 2000 && n <= 1000000) n = n / 1000;
+      const v = Math.round(n);
+      return v >= 2 && v <= 1000 ? v : null;
+    }
+    return null;
+  }
+
+  // v2.1.0 4-Tier Strategic Lightning System (Targeting 150-180 kW Sweet Spot)
+  function getPowerTierMeta(powerKw) {
+    const kw = parseVerifiedPowerKw(powerKw);
+    if (kw === null || kw < 60) {
+      return { tier: 1, bolts: '⚡', color: '#7dd3fc', boltCls: 'pin-bolt-t1', pillCls: 'conn-pill-t1' };
+    }
+    if (kw < 150) {
+      return { tier: 2, bolts: '⚡', color: '#ffffff', boltCls: 'pin-bolt-t2', pillCls: 'conn-pill-t2' };
+    }
+    if (kw <= 180) {
+      return { tier: 3, bolts: '⚡⚡', color: '#facc15', boltCls: 'pin-bolt-t3', pillCls: 'conn-pill-t3' };
+    }
+    return { tier: 4, bolts: '⚡⚡⚡', color: '#fb923c', boltCls: 'pin-bolt-t4', pillCls: 'conn-pill-t4' };
+  }
+
+  function normalizeConnectorsList(station) {
+    const raw = Array.isArray(station?.connectors) ? station.connectors : [];
+    const list = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue;
+      const current = String(item.current || 'DC').toUpperCase() === 'AC' ? 'AC' : 'DC';
+      const powerKw = parseVerifiedPowerKw(item.powerKw);
+      const count = parseVerifiedStallsCount(item.count);
+      if (powerKw === null && count === null) continue;
+      const existing = list.find((x) => x.current === current && x.powerKw === powerKw);
+      if (existing) {
+        if (count !== null) existing.count = (existing.count || 0) + count;
+      } else {
+        list.push({ current, powerKw, count });
+      }
+    }
+    list.sort((a, b) => {
+      if (a.current !== b.current) return a.current === 'DC' ? -1 : 1;
+      return (b.powerKw || 0) - (a.powerKw || 0);
+    });
+    return list;
+  }
+
+  function getMaxDcPowerKw(station) {
+    const conns = normalizeConnectorsList(station);
+    const dcKws = conns.filter((c) => c.current === 'DC' && c.powerKw !== null).map((c) => c.powerKw);
+    if (dcKws.length > 0) return Math.max(...dcKws);
+    const direct = parseVerifiedPowerKw(station?.powerKw);
+    if (direct !== null) {
+      if (conns.length > 0 && conns.every((c) => c.current === 'AC')) return null;
+      return direct;
+    }
+    return null;
+  }
+
   function extractOsmConnectorCount(tags) {
     if (!tags || typeof tags !== 'object') return null;
     const parseSocketInt = (v) => {
       const n = parseVerifiedStallsCount(v);
-      // Reject common wattage typos accidentally typed into socket tags (e.g. 50, 120, 150)
       return n !== null && n <= 40 ? n : null;
     };
     const dcKeys = [
@@ -1289,6 +1368,171 @@
     const sizeCls = size === 'card' ? 'text-[10px] px-2 py-0.5' : 'text-[11px] px-2.5 py-0.5';
     const multiCls = count >= 4 ? ' stall-badge-multi' : '';
     return `<span class="stall-badge${multiCls} ${sizeCls} tabular-nums">🔌 ${count} หัว</span>`;
+  }
+
+  // v2.1.0 Glanceable Multi-Speed Connector Breakdown (`kW × Stalls`)
+  function buildConnectorPillsHtml(station, size = 'sheet') {
+    const sizeCls = size === 'card' ? 'text-[10px] px-2 py-0.5' : 'text-[11px] px-2.5 py-0.5';
+    const conns = normalizeConnectorsList(station);
+
+    // Case A: Multi-speed or mixed DC/AC tiers -> render each tier as its own compact pill
+    if (conns.length >= 2) {
+      return conns
+        .map((c) => {
+          const isAc = c.current === 'AC';
+          const tier = isAc ? { bolts: '🔌', pillCls: 'conn-pill-ac' } : getPowerTierMeta(c.powerKw);
+          const multiCls = c.count && c.count >= 4 ? ' conn-pill-multi stall-badge-multi' : '';
+          const parts = [isAc ? '🔌 AC' : `${tier.bolts} DC`];
+          if (c.powerKw !== null) parts.push(`${c.powerKw}kW`);
+          if (c.count !== null) parts.push(`× ${c.count}`);
+          return `<span class="conn-pill ${tier.pillCls}${multiCls} ${sizeCls} tabular-nums">${escapeHtml(parts.join(' '))}</span>`;
+        })
+        .join('');
+    }
+
+    // Case B: Single speed tier -> combine power & verified count into ONE crisp pill (zero duplication!)
+    const single = conns[0] || {
+      current: parseVerifiedPowerKw(station?.powerKw) !== null && parseVerifiedPowerKw(station?.powerKw) < 40 ? 'AC' : 'DC',
+      powerKw: parseVerifiedPowerKw(station?.powerKw),
+      count: parseVerifiedStallsCount(station?.stallsCount)
+    };
+    const count = single.count || parseVerifiedStallsCount(station?.stallsCount);
+    const isAc = single.current === 'AC';
+    const multiCls = count && count >= 4 ? ' conn-pill-multi stall-badge-multi' : '';
+
+    if (single.powerKw !== null) {
+      const tier = isAc ? { bolts: '🔌', pillCls: 'conn-pill-ac' } : getPowerTierMeta(single.powerKw);
+      const label = count
+        ? `${isAc ? '🔌 AC' : `${tier.bolts} DC`} ${single.powerKw}kW × ${count} หัว`
+        : `${isAc ? '🔌 AC' : `${tier.bolts} DC`} ${single.powerKw}kW`;
+      return `<span class="conn-pill ${tier.pillCls}${multiCls} ${sizeCls} tabular-nums">${escapeHtml(label)}</span>`;
+    }
+
+    if (count) {
+      const cls = isAc ? 'conn-pill-ac' : 'conn-pill-t1';
+      const prefix = isAc ? '🔌 AC' : conns.length === 1 ? '⚡ DC' : '⚡ จุดชาร์จ EV';
+      return `<span class="conn-pill ${cls}${multiCls} ${sizeCls} tabular-nums">${escapeHtml(`${prefix} × ${count} หัว`)}</span>`;
+    }
+
+    return `<span class="conn-pill conn-pill-t1 ${sizeCls}">⚡ จุดชาร์จ EV</span>`;
+  }
+
+  function decodeNationwidePayload(payload) {
+    if (!payload || !Array.isArray(payload.stations)) return [];
+    const ops = Array.isArray(payload.operators) ? payload.operators : [];
+    const provs = Array.isArray(payload.provinces) ? payload.provinces : [];
+    const regs = Array.isArray(payload.regions) ? payload.regions : ['south', 'north', 'isan', 'east', 'west', 'central'];
+    const dirMap = { i: 'inbound', o: 'outbound', b: 'both' };
+
+    const out = [];
+    for (const row of payload.stations) {
+      if (!Array.isArray(row) || row.length < 14) continue;
+      const [id, name, opIdx, provIdx, regIdx, extraRegs, dirCode, highway, lat, lng, powerKwRaw, stallsRaw, rawConns, roamingFlag] = row;
+      const operator = ops[opIdx] || 'EV Station';
+      const opMeta = getOperatorStyleMeta(operator);
+      const province = provs[provIdx] || '';
+      const region = regs[regIdx] || 'central';
+      const extraList = Array.isArray(extraRegs) ? extraRegs.map((i) => regs[i]).filter(Boolean) : [];
+      const direction = dirMap[dirCode] || 'both';
+      const powerKw = parseVerifiedPowerKw(powerKwRaw);
+      const stallsCount = parseVerifiedStallsCount(stallsRaw);
+      const connectors = Array.isArray(rawConns)
+        ? rawConns
+            .map((c) => ({
+              current: c[0] === 'A' ? 'AC' : 'DC',
+              powerKw: parseVerifiedPowerKw(c[1]),
+              count: parseVerifiedStallsCount(c[2])
+            }))
+            .filter((c) => c.powerKw !== null || c.count !== null)
+        : [];
+
+      out.push({
+        id: String(id),
+        type: 'charger',
+        kind: 'charger',
+        source: 'nationwide',
+        coordVerified: true,
+        isCustom: false,
+        name: String(name || operator),
+        operator,
+        provider: operator,
+        operatorKey: opMeta.key,
+        operatorMicro: opMeta.micro,
+        operatorFill: opMeta.fill,
+        providerBadgeBg: LIVE_OPERATOR_COLORS[operator] || opMeta.badgeBg,
+        province,
+        district: '',
+        region,
+        corridors: [region, ...extraList],
+        regionLabel: REGION_BADGE_LABELS[region] || '🇹🇭 ทั่วไทย',
+        direction,
+        directionLabel: DIRECTION_LABELS[direction] || '⇅ สองฝั่ง',
+        highway: String(highway || (province ? `จ.${province}` : '')),
+        lat: Number(lat),
+        lng: Number(lng),
+        powerKw,
+        stallsCount,
+        connectors,
+        isRoaming: roamingFlag !== 0,
+        roamingTag: '🌐 Roaming',
+        note: ''
+      });
+    }
+
+    if (Array.isArray(payload.cameras)) {
+      for (const crow of payload.cameras) {
+        if (!Array.isArray(crow) || crow.length < 10) continue;
+        const [id, name, provIdx, regIdx, dirCode, speedLimit, headingDeg, highway, lat, lng] = crow;
+        const province = provs[provIdx] || '';
+        const region = regs[regIdx] || 'central';
+        const direction = dirMap[dirCode] || 'both';
+        out.push({
+          id: String(id),
+          type: 'camera',
+          kind: 'camera',
+          source: 'osm',
+          coordVerified: true,
+          name: String(name || 'กล้องตรวจจับความเร็ว'),
+          province,
+          district: '',
+          region,
+          corridors: [region],
+          regionLabel: REGION_BADGE_LABELS[region] || '📸 กล้อง',
+          direction,
+          directionLabel: DIRECTION_LABELS[direction] || '⇅ สองฝั่ง',
+          speedLimit: Number(speedLimit) || 90,
+          headingDeg: Number.isFinite(Number(headingDeg)) ? Number(headingDeg) : null,
+          highway: String(highway || ''),
+          lat: Number(lat),
+          lng: Number(lng),
+          note: ''
+        });
+      }
+    }
+
+    return out;
+  }
+
+  async function loadNationwideStationsData() {
+    if (nationwidePointsCache) return nationwidePointsCache;
+    if (nationwideLoadPromise) return nationwideLoadPromise;
+    nationwideLoadPromise = (async () => {
+      try {
+        const res = await fetch(NATIONWIDE_DATA_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        const decoded = decodeNationwidePayload(payload);
+        if (decoded.length > 0) {
+          nationwidePointsCache = decoded;
+          if (currentTab === 'map' || leafletMap) {
+            renderRadarPoints();
+          }
+          return decoded;
+        }
+      } catch (_) {}
+      return null;
+    })();
+    return nationwideLoadPromise;
   }
 
   function loadLiveStationsCache() {
@@ -1362,11 +1606,12 @@
   function normalizeLiveStation(raw) {
     const op = raw.operator || raw.provider || 'DC Fast Charge';
     const opMeta = getOperatorStyleMeta(op);
-    const powerKw = Number(raw.powerKw) || 120;
-    // v2.0.2 Strict Data Integrity: NEVER invent, guess, or multiply stallsCount
+    const powerKw = parseVerifiedPowerKw(raw.powerKw);
+    // v2.1.0 Strict Data Integrity: NEVER invent, guess, or multiply stallsCount or powerKw
     const stallsCount = parseVerifiedStallsCount(raw.stallsCount);
     const direction = normalizeDirection(raw.direction);
     const region = raw.region || 'central';
+    const connectors = normalizeConnectorsList(raw);
     return {
       id: String(raw.id || `live-${Date.now()}`),
       type: 'charger',
@@ -1395,8 +1640,8 @@
       providerBadgeBg: LIVE_OPERATOR_COLORS[op] || opMeta.badgeBg,
       powerKw,
       stallsCount,
+      connectors,
       chargerCount: stallsCount ? `${stallsCount} หัว` : '',
-      fastHeroTag: `⚡ DC ${powerKw} kW`,
       isRoaming: raw.roaming !== false,
       roamingTag: '🌐 Roaming',
       note: '',
@@ -1407,8 +1652,13 @@
   function normalizeCustomStation(raw) {
     const op = raw.operator || raw.provider || 'อื่นๆ';
     const opMeta = getOperatorStyleMeta(op);
-    const powerKw = Number(raw.powerKw) || 120;
-    const stallsCount = parseVerifiedStallsCount(raw.stallsCount);
+    const connectors = normalizeConnectorsList(raw);
+    const powerKw =
+      connectors.length > 0
+        ? (connectors.find((c) => c.current === 'DC' && c.powerKw !== null)?.powerKw ?? connectors[0].powerKw)
+        : parseVerifiedPowerKw(raw.powerKw);
+    const sumConns = connectors.reduce((sum, c) => sum + (c.count || 0), 0);
+    const stallsCount = sumConns > 0 ? sumConns : parseVerifiedStallsCount(raw.stallsCount);
     const direction = normalizeDirection(raw.direction);
     const observedNote = (raw.promoRateText || raw.note || '').trim();
     return {
@@ -1438,8 +1688,8 @@
       providerBadgeBg: LIVE_OPERATOR_COLORS[op] || '#F59E0B',
       powerKw,
       stallsCount,
+      connectors,
       chargerCount: stallsCount ? `${stallsCount} หัว` : '',
-      fastHeroTag: `⚡ ${powerKw >= 30 ? 'DC' : 'AC'} ${powerKw} kW`,
       promoRateText: observedNote,
       isRoaming: false,
       roamingTag: '',
@@ -1450,19 +1700,33 @@
 
   function getAllRadarPoints() {
     const mergedMap = new Map();
-    RADAR_POINTS.forEach((p) => {
+    const basePoints = Array.isArray(nationwidePointsCache) && nationwidePointsCache.length > 0 ? nationwidePointsCache : RADAR_POINTS;
+    basePoints.forEach((p) => {
       mergedMap.set(p.id, p);
     });
 
-    // Merge verified live feed by id
+    if (basePoints !== RADAR_POINTS) {
+      RADAR_POINTS.forEach((p) => {
+        if (!mergedMap.has(p.id)) mergedMap.set(p.id, p);
+      });
+    }
+
+    // Merge verified live feed by id (preserve richer multi-speed connectors if existing had extra tiers)
     loadLiveStationsCache().forEach((raw) => {
       if (!raw || !Number.isFinite(Number(raw.lat)) || !Number.isFinite(Number(raw.lng))) return;
       const norm = normalizeLiveStation(raw);
       const existing = mergedMap.get(norm.id);
       if (existing) {
+        const mergedConnectors =
+          norm.connectors.length > 0
+            ? norm.connectors
+            : Array.isArray(existing.connectors) && existing.connectors.length > 0
+            ? existing.connectors
+            : [];
         mergedMap.set(norm.id, {
           ...existing,
           ...norm,
+          connectors: mergedConnectors,
           corridors: Array.from(new Set([...(existing.corridors || [existing.region]), ...(norm.corridors || [norm.region])]))
         });
       } else {
@@ -1579,22 +1843,38 @@
     const dirEl = document.getElementById('cs-direction');
     const latEl = document.getElementById('cs-lat');
     const lngEl = document.getElementById('cs-lng');
+    const primCurEl = document.getElementById('cs-primary-current');
     const stallsEl = document.getElementById('cs-stalls');
     const powerEl = document.getElementById('cs-power');
+    const secCurEl = document.getElementById('cs-sec-current');
+    const secPowerEl = document.getElementById('cs-sec-power');
+    const secStallsEl = document.getElementById('cs-sec-stalls');
     const promoEl = document.getElementById('cs-promo');
 
     const isEdit = Boolean(prefill.id);
     if (editIdEl) editIdEl.value = prefill.id || '';
-    if (titleEl) titleEl.textContent = isEdit ? '✏️ แก้ไขหมุดสถานีชาร์จส่วนตัว' : '📌 ปักหมุดสถานีชาร์จ / HUB เอง';
-    if (submitBtn) submitBtn.textContent = isEdit ? '💾 อัปเดตหมุดสถานี' : '💾 บันทึกหมุดสถานี';
+    if (titleEl) titleEl.textContent = isEdit ? '✏️ แก้ไขจุดชาร์จ' : '📌 ปักจุดชาร์จ';
+    if (submitBtn) submitBtn.textContent = isEdit ? '💾 อัปเดตหมุด' : '💾 บันทึกหมุด';
+
+    const conns = normalizeConnectorsList(prefill);
+    const prim = conns[0] || {
+      current: parseVerifiedPowerKw(prefill.powerKw) !== null && parseVerifiedPowerKw(prefill.powerKw) < 40 ? 'AC' : 'DC',
+      powerKw: parseVerifiedPowerKw(prefill.powerKw),
+      count: parseVerifiedStallsCount(prefill.stallsCount)
+    };
+    const sec = conns[1] || null;
 
     if (nameEl) nameEl.value = prefill.name || '';
     if (opEl) opEl.value = prefill.operator || prefill.provider || 'PTT EV Station PluZ';
     if (dirEl) dirEl.value = prefill.direction || 'both';
     if (latEl) latEl.value = Number.isFinite(Number(prefill.lat)) ? Number(prefill.lat).toFixed(5) : '';
     if (lngEl) lngEl.value = Number.isFinite(Number(prefill.lng)) ? Number(prefill.lng).toFixed(5) : '';
-    if (stallsEl) stallsEl.value = parseVerifiedStallsCount(prefill.stallsCount) || '';
-    if (powerEl) powerEl.value = prefill.powerKw || 180;
+    if (primCurEl) primCurEl.value = prim.current || 'DC';
+    if (stallsEl) stallsEl.value = prim.count || '';
+    if (powerEl) powerEl.value = prim.powerKw || (isEdit ? '' : 180);
+    if (secCurEl) secCurEl.value = sec ? sec.current : 'AC';
+    if (secPowerEl) secPowerEl.value = sec && sec.powerKw ? sec.powerKw : '';
+    if (secStallsEl) secStallsEl.value = sec && sec.count ? sec.count : '';
     if (promoEl) promoEl.value = prefill.promoRateText || prefill.note || '';
 
     openModal('modal-custom-station');
@@ -1621,14 +1901,32 @@
     const direction = document.getElementById('cs-direction')?.value || 'both';
     const lat = parseFloat(document.getElementById('cs-lat')?.value);
     const lng = parseFloat(document.getElementById('cs-lng')?.value);
-    const stallsCount = parseVerifiedStallsCount(document.getElementById('cs-stalls')?.value);
-    const powerKw = Math.max(7, parseInt(document.getElementById('cs-power')?.value, 10) || 120);
+    const primCurrent = document.getElementById('cs-primary-current')?.value === 'AC' ? 'AC' : 'DC';
+    const primPower = parseVerifiedPowerKw(document.getElementById('cs-power')?.value);
+    const primStalls = parseVerifiedStallsCount(document.getElementById('cs-stalls')?.value);
+    const secCurrent = document.getElementById('cs-sec-current')?.value === 'AC' ? 'AC' : 'DC';
+    const secPower = parseVerifiedPowerKw(document.getElementById('cs-sec-power')?.value);
+    const secStalls = parseVerifiedStallsCount(document.getElementById('cs-sec-stalls')?.value);
     const promoRateText = document.getElementById('cs-promo')?.value.trim() || '';
 
     if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) {
       showToast('กรุณากรอกชื่อสถานีและพิกัด Lat / Lng ให้ถูกต้องครับ', 'error');
       return;
     }
+
+    const connectors = [];
+    if (primPower !== null || primStalls !== null) {
+      connectors.push({ current: primCurrent, powerKw: primPower, count: primStalls });
+    }
+    if (secPower !== null || secStalls !== null) {
+      connectors.push({ current: secCurrent, powerKw: secPower, count: secStalls });
+    }
+    const normalizedConns = normalizeConnectorsList({ connectors });
+    const totalStalls = normalizedConns.reduce((s, c) => s + (c.count || 0), 0) || primStalls || null;
+    const maxPower =
+      normalizedConns.find((c) => c.current === 'DC' && c.powerKw !== null)?.powerKw ??
+      normalizedConns[0]?.powerKw ??
+      primPower;
 
     const list = loadCustomStations();
     const entry = {
@@ -1638,8 +1936,9 @@
       direction,
       lat: Number(lat.toFixed(5)),
       lng: Number(lng.toFixed(5)),
-      stallsCount,
-      powerKw,
+      stallsCount: totalStalls,
+      powerKw: maxPower,
+      connectors: normalizedConns,
       promoRateText,
       updatedAt: new Date().toISOString()
     };
@@ -1707,10 +2006,14 @@
           return false;
         }
       }
-      // 2. Category / Direction / Fast-Hub / Multi-Stall filter
+      // 2. Category / Direction / Sweet-Spot (150kW+) / Fast-Hub (120kW+) / Multi-Stall (4+) filter
       const normDir = normalizeDirection(p.direction);
-      if (currentMapFilter === 'fast-hub' || currentMapFilter === 'promo-mega' || currentMapFilter === 'dc-high') {
-        if (!(p.kind === 'charger' && ((Number(p.powerKw) || 0) >= 120 || p.isCustom === true))) return false;
+      if (currentMapFilter === 'sweet-spot') {
+        const maxDc = getMaxDcPowerKw(p);
+        if (!(p.kind === 'charger' && maxDc !== null && maxDc >= 150)) return false;
+      } else if (currentMapFilter === 'fast-hub' || currentMapFilter === 'promo-mega' || currentMapFilter === 'dc-high') {
+        const maxDc = getMaxDcPowerKw(p);
+        if (!(p.kind === 'charger' && ((maxDc !== null && maxDc >= 120) || p.isCustom === true))) return false;
       } else if (currentMapFilter === 'multi-stall') {
         if (!(p.kind === 'charger' && Number(p.stallsCount) >= 4)) return false;
       } else if (currentMapFilter === 'inbound' || currentMapFilter === 'upbound') {
@@ -1767,7 +2070,16 @@
           const op = tags.operator || tags.brand || 'OSM EV Charger';
           const name = tags.name || `${op} (จุดชาร์จใกล้เคียง)`;
           const verifiedStalls = extractOsmConnectorCount(tags);
-          const parsedPower = parseInt(tags['socket:type2_combo:output'] || tags['socket:ccs2:output'] || tags.maxpower || '120', 10) || 120;
+          const parsedDcKw = parseVerifiedPowerKw(
+            tags['socket:type2_combo:output'] || tags['socket:ccs2:output'] || tags['charging_station:output'] || tags.maxpower
+          );
+          const parsedAcKw = parseVerifiedPowerKw(tags['socket:type2:output'] || tags['socket:type2_cable:output']);
+          const dcCnt = parseVerifiedStallsCount(tags['socket:type2_combo'] || tags['socket:ccs2']);
+          const acCnt = parseVerifiedStallsCount(tags['socket:type2'] || tags['socket:type2_cable']);
+          const conns = [];
+          if (parsedDcKw !== null || dcCnt !== null) conns.push({ current: 'DC', powerKw: parsedDcKw, count: dcCnt });
+          if (parsedAcKw !== null || acCnt !== null) conns.push({ current: 'AC', powerKw: parsedAcKw, count: acCnt });
+          const primaryKw = parsedDcKw ?? parsedAcKw ?? null;
           return {
             id: `osm-${el.id}`,
             region: 'osm',
@@ -1784,8 +2096,9 @@
             providerBadgeBg: '#10B981',
             direction: 'both',
             directionLabel: '⇅ สองฝั่ง',
-            powerKw: parsedPower,
+            powerKw: primaryKw,
             stallsCount: verifiedStalls,
+            connectors: normalizeConnectorsList({ connectors: conns }),
             chargerCount: verifiedStalls ? `${verifiedStalls} หัว` : '',
             highway: tags['addr:street'] || `${el.lat.toFixed(5)}, ${el.lon.toFixed(5)}`,
             lat: el.lat,
@@ -1862,8 +2175,7 @@
       const displayTariffText = userCustomRate || tariff.label;
       const tariffWarning = !userCustomRate && tariff.warning ? tariff.warning : '';
       const dirText = DIRECTION_LABELS[normalizeDirection(p.direction)] || '⇅ สองฝั่ง';
-      const powerBadge = `⚡ ${(Number(p.powerKw) || 120) >= 30 ? 'DC' : 'AC'} ${p.powerKw || 120} kW`;
-      const stallBadge = buildStallCountBadgeHtml(p, 'sheet');
+      const connectorPillsHtml = buildConnectorPillsHtml(p, 'sheet');
 
       const customBadge = isCustom
         ? `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ ปักเอง</span>`
@@ -1891,9 +2203,10 @@
             ${customBadge}
             ${providerBadge}
             ${dirBadge}
-            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-950 text-sky-200 border border-sky-400/70">${escapeHtml(powerBadge)}</span>
-            ${stallBadge}
             ${roamingBadge}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${connectorPillsHtml}
           </div>
           <h3 class="text-base font-extrabold text-white leading-snug">${escapeHtml(p.name)}</h3>
           <p class="text-xs text-slate-400">📍 ${escapeHtml(p.highway)}</p>
@@ -2066,11 +2379,15 @@
           maxZoom: 18,
           attribution: '&copy; OpenStreetMap contributors'
         }).addTo(leafletMap);
-        // v1.9.0 Leaflet MarkerCluster for 60fps smooth nationwide panning & zooming
+        // v2.1.0 60fps Chunked Leaflet MarkerCluster for 4,400+ nationwide stations
         let lastClusterClickAt = 0;
         if (typeof window.L.markerClusterGroup === 'function') {
           markersLayer = window.L.markerClusterGroup({
-            maxClusterRadius: 45,
+            chunkedLoading: true,
+            chunkInterval: 100,
+            chunkDelay: 20,
+            maxClusterRadius: 48,
+            disableClusteringAtZoom: 15,
             spiderfyOnMaxZoom: true,
             showCoverageOnHover: false
           });
@@ -2104,6 +2421,7 @@
     }
 
     updateLiveSyncStatusUi();
+    loadNationwideStationsData();
     renderRadarPoints();
 
     // v1.9.1 Auto-sync Live Promo & Mega-Hub feed on first map load when online
@@ -2116,12 +2434,13 @@
   function renderRadarPoints() {
     const points = getFilteredRadarPoints();
     const countBadge = document.getElementById('radar-count-badge');
-    if (countBadge) countBadge.textContent = `${points.length} จุด`;
+    if (countBadge) countBadge.textContent = `${points.length.toLocaleString('th-TH')} จุด`;
 
-    // Update Leaflet Markers (v2.0.0 3-Layer Tactical EV Pins & Directional Speed Cameras)
+    // Update Leaflet Markers (v2.1.0 4-Tier Tactical EV Pins + Bulk Chunked Add for 60fps)
     if (leafletMap && markersLayer && typeof window.L !== 'undefined') {
       markersLayer.clearLayers();
       stationMarkerMap = new Map();
+      const batchMarkers = [];
       points.forEach((p) => {
         const isCam = p.kind === 'camera';
         const isCustom = p.isCustom === true && !isCam;
@@ -2159,11 +2478,10 @@
             iconAnchor: [20, 20]
           });
         } else {
-          // 3-Layer Tactical EV Badge (Layer 1: Ring+Caret, Layer 2: Power Bolt, Layer 3: Operator Fill+Micro)
+          // v2.1.0 3-Layer Tactical EV Badge with 4-Tier Strategic Lightning Icon
           const opMeta = getOperatorStyleMeta(p.operator || p.provider);
-          const kw = Number(p.powerKw) || 120;
-          const boltText = kw >= 180 ? '⚡⚡' : '⚡';
-          const boltColor = kw >= 180 ? '#facc15' : kw >= 100 ? '#ffffff' : '#7dd3fc';
+          const maxDcKw = getMaxDcPowerKw(p);
+          const tier = getPowerTierMeta(maxDcKw);
           const caretHtml =
             dir === 'inbound'
               ? '<span class="pin-caret-top">▲</span>'
@@ -2172,9 +2490,9 @@
               : '';
           icon = window.L.divIcon({
             className: '',
-            html: `<div class="tactical-ev-pin dir-${dir}${selectedCls}" data-station-pin-id="${escapeHtml(p.id)}" style="background:${opMeta.fill};">
+            html: `<div class="tactical-ev-pin dir-${dir}${selectedCls}" data-station-pin-id="${escapeHtml(p.id)}" data-power-tier="${tier.tier}" style="background:${opMeta.fill};">
                      ${caretHtml}
-                     <span class="pin-bolt" style="color:${boltColor};">${boltText}</span>
+                     <span class="pin-bolt ${tier.boltCls}" style="color:${tier.color};">${tier.bolts}</span>
                      <span class="pin-micro">${escapeHtml(opMeta.micro)}</span>
                    </div>`,
             iconSize: [40, 40],
@@ -2190,16 +2508,40 @@
           openStationBottomSheet(p, { pan: true });
         });
 
-        marker.addTo(markersLayer);
+        batchMarkers.push(marker);
         stationMarkerMap.set(p.id, marker);
       });
+
+      if (typeof markersLayer.addLayers === 'function') {
+        markersLayer.addLayers(batchMarkers);
+      } else {
+        batchMarkers.forEach((m) => m.addTo(markersLayer));
+      }
     }
 
-    // Update Station List Cards
+    // Update Station List Cards (Paginated to keep mobile 60fps smooth with 4,400+ stations)
     const listEl = document.getElementById('radar-station-list');
+    const moreWrap = document.getElementById('radar-station-more-wrap');
     if (!listEl) return;
 
-    listEl.innerHTML = points
+    const sortedList = activeTapSearch
+      ? points
+      : [...points].sort((a, b) => {
+          const aCustom = a.isCustom ? 1 : 0;
+          const bCustom = b.isCustom ? 1 : 0;
+          if (aCustom !== bCustom) return bCustom - aCustom;
+          const aKw = getMaxDcPowerKw(a) || 0;
+          const bKw = getMaxDcPowerKw(b) || 0;
+          if (aKw !== bKw) return bKw - aKw;
+          const aStalls = Number(a.stallsCount) || 0;
+          const bStalls = Number(b.stallsCount) || 0;
+          if (aStalls !== bStalls) return bStalls - aStalls;
+          return 0;
+        });
+
+    const visiblePoints = sortedList.slice(0, stationListLimit);
+
+    listEl.innerHTML = visiblePoints
       .map((p) => {
         const isCam = p.kind === 'camera';
         const isCustom = p.isCustom === true && !isCam;
@@ -2209,8 +2551,7 @@
         const displayTariffText = userCustomRate || (tariff ? tariff.label : '');
         const tariffWarning = !userCustomRate && tariff && tariff.warning ? tariff.warning : '';
         const dirText = DIRECTION_LABELS[normalizeDirection(p.direction)] || '⇅ สองฝั่ง';
-        const powerBadge = `⚡ ${(Number(p.powerKw) || 120) >= 30 ? 'DC' : 'AC'} ${p.powerKw || 120} kW`;
-        const stallBadge = !isCam ? buildStallCountBadgeHtml(p, 'card') : '';
+        const connectorPillsHtml = !isCam ? buildConnectorPillsHtml(p, 'card') : '';
         const distPill =
           typeof p.distanceKm === 'number'
             ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 tabular-nums">${p.distanceKm.toFixed(1)} กม.</span>`
@@ -2219,8 +2560,7 @@
           ? `${distPill}<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40">📸 จำกัด ${p.speedLimit || 90}</span>
              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200">${escapeHtml(dirText)}</span>`
           : `${isCustom ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ ปักเอง</span>` : ''}${distPill}<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#38BDF8'};">${escapeHtml(p.provider || 'EV')}</span>
-             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40">${escapeHtml(powerBadge)}</span>
-             ${stallBadge}
+             ${connectorPillsHtml}
              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200">${escapeHtml(dirText)}</span>
              ${!isCustom && p.isRoaming === true ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40">🌐 Roaming</span>` : ''}`;
 
@@ -2267,13 +2607,28 @@
       })
       .join('');
 
+    if (moreWrap) {
+      const remaining = sortedList.length - visiblePoints.length;
+      if (remaining > 0) {
+        moreWrap.classList.remove('hidden');
+        moreWrap.innerHTML = `<button id="btn-load-more-stations" type="button" class="btn-secondary w-full text-xs">ดูเพิ่มอีก ${Math.min(30, remaining)} สถานี (เหลืออีก ${remaining.toLocaleString('th-TH')} จุด)</button>`;
+        document.getElementById('btn-load-more-stations')?.addEventListener('click', () => {
+          stationListLimit += 30;
+          renderRadarPoints();
+        });
+      } else {
+        moreWrap.classList.add('hidden');
+        moreWrap.innerHTML = '';
+      }
+    }
+
     listEl.querySelectorAll('[data-focus-pin]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [lat, lng] = btn.dataset.focusPin.split(',').map(Number);
         const focusId = btn.dataset.focusId;
-        const found = points.find((item) => item.id === focusId);
+        const found = sortedList.find((item) => item.id === focusId);
         if (leafletMap) {
-          leafletMap.setView([lat, lng], 13, { animate: true });
+          leafletMap.setView([lat, lng], 15, { animate: true });
           document.getElementById('radar-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
         if (found) {
@@ -5079,6 +5434,7 @@
     // Map Filters, Unified Operator Chips & Center GPS
     document.querySelectorAll('#map-filter-chips .filter-chip[data-filter]').forEach((chip) => {
       chip.addEventListener('click', () => {
+        stationListLimit = 30;
         currentMapFilter = chip.dataset.filter;
         if (currentMapFilter === 'all') {
           currentMapRegion = 'all';
@@ -5103,6 +5459,7 @@
 
     document.querySelectorAll('.op-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
+        stationListLimit = 30;
         currentMapOperator = chip.dataset.op || 'all';
         document.querySelectorAll('.op-chip').forEach((c) => {
           c.classList.toggle('active', c === chip);
@@ -6126,8 +6483,13 @@
     getOfficialTariffInfo,
     getStationGoogleMapsUrl,
     parseVerifiedStallsCount,
+    parseVerifiedPowerKw,
+    getPowerTierMeta,
+    getMaxDcPowerKw,
     extractOsmConnectorCount,
     buildStallCountBadgeHtml,
+    buildConnectorPillsHtml,
+    loadNationwideStationsData,
     loadLiveStationsCache,
     saveLiveStationsCache,
     loadCustomStations,
@@ -6167,6 +6529,7 @@
     syncPresetRatesUi();
     updateLiveSyncStatusUi();
     updateTimerDisplay();
+    loadNationwideStationsData();
     renderAll();
     if (isFirstRunNeedsOnboarding) {
       openModal('modal-onboarding');

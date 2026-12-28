@@ -263,9 +263,10 @@
           </div>
         </div>
 
-        <!-- v2.0.2 Unified Glanceable Filter Chips (First chip strictly 🇹🇭 77 จังหวัด) -->
+        <!-- v2.1.0 Unified Glanceable Filter Chips (First chip strictly 🇹🇭 77 จังหวัด, #2 ⚡⚡ 150kW+ Sweet Spot) -->
         <div id="map-filter-chips" class="chip-row map-chip-strip-top">
           <button type="button" class="filter-chip active" data-filter="all">🇹🇭 77 จังหวัด</button>
+          <button type="button" class="filter-chip" data-filter="sweet-spot">⚡⚡ 150kW+</button>
           <button type="button" class="filter-chip" data-filter="fast-hub">⚡ 120kW+</button>
           <button type="button" class="filter-chip" data-filter="multi-stall">🔌 4+ หัว</button>
           <button type="button" class="filter-chip" data-filter="inbound">▲ ขาขึ้น</button>
@@ -340,7 +341,7 @@
             </div>
             <div class="space-y-1.5 text-[11px] leading-snug text-slate-100 font-semibold">
               <div><span class="text-cyan-300">▲ ฟ้า ขาขึ้น</span> • <span class="text-emerald-300">▼ เขียว ขาล่อง</span> • <span class="text-slate-200">⚪ ขาว สองฝั่ง</span></div>
-              <div><span class="text-yellow-300">⚡⚡ ทอง 180kW+</span> • <span class="text-white">⚡ ขาว 100kW+</span> • <span class="text-sky-300">⚡ ฟ้า &lt;100kW</span></div>
+              <div><span class="text-sky-300">⚡ ฟ้า &lt;60</span> • <span class="text-white">⚡ ขาว 60–149</span> • <span class="text-yellow-300">⚡⚡ ทอง 150–180</span> • <span class="text-orange-400">⚡⚡⚡ ส้ม &gt;180kW</span></div>
               <div class="flex flex-wrap items-center gap-1 pt-0.5">
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white" style="background:#1e3a8a;">PluZ</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white" style="background:#581c87;">PEA</span>
@@ -366,6 +367,7 @@
         <div id="radar-station-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <!-- Rendered dynamically by app.js -->
         </div>
+        <div id="radar-station-more-wrap" class="hidden pt-1"></div>
       </div>
     </section>
 
@@ -1327,14 +1329,33 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-3 gap-2">
           <div>
-            <label for="cs-stalls" class="block text-xs font-semibold text-slate-200 mb-1">จำนวนหัวชาร์จ (หัว CCS2)</label>
-            <input id="cs-stalls" type="number" inputmode="numeric" min="1" max="100" value="4" class="cockpit-input tabular-nums" placeholder="เช่น 12" />
+            <label for="cs-primary-current" class="block text-xs font-semibold text-slate-200 mb-1">ตู้หลัก</label>
+            <select id="cs-primary-current" class="cockpit-input text-xs">
+              <option value="DC">DC</option>
+              <option value="AC">AC</option>
+            </select>
           </div>
           <div>
-            <label for="cs-power" class="block text-xs font-semibold text-slate-200 mb-1">กำลังไฟสูงสุด (kW)</label>
-            <input id="cs-power" type="number" inputmode="numeric" min="7" max="1000" value="180" class="cockpit-input tabular-nums" placeholder="เช่น 180–360" />
+            <label for="cs-power" class="block text-xs font-semibold text-slate-200 mb-1">กำลังไฟ (kW)</label>
+            <input id="cs-power" type="number" inputmode="numeric" min="3" max="1000" value="180" class="cockpit-input tabular-nums text-sm" placeholder="180" />
+          </div>
+          <div>
+            <label for="cs-stalls" class="block text-xs font-semibold text-slate-200 mb-1">จำนวนหัว</label>
+            <input id="cs-stalls" type="number" inputmode="numeric" min="1" max="100" class="cockpit-input tabular-nums text-sm" placeholder="เช่น 4" />
+          </div>
+        </div>
+
+        <div class="cockpit-subcard p-2.5 space-y-2 border-slate-700/70">
+          <div class="text-[11px] font-bold text-slate-300">+ ตู้ความเร็วรอง (ไม่บังคับ)</div>
+          <div class="grid grid-cols-3 gap-2">
+            <select id="cs-sec-current" class="cockpit-input text-xs" aria-label="ประเภทตู้รอง">
+              <option value="DC">DC</option>
+              <option value="AC">AC</option>
+            </select>
+            <input id="cs-sec-power" type="number" inputmode="numeric" min="3" max="1000" class="cockpit-input tabular-nums text-xs" placeholder="kW รอง" aria-label="กำลังไฟรอง" />
+            <input id="cs-sec-stalls" type="number" inputmode="numeric" min="1" max="100" class="cockpit-input tabular-nums text-xs" placeholder="จำนวนหัว" aria-label="จำนวนหัวรอง" />
           </div>
         </div>
 

@@ -1611,3 +1611,86 @@ body[data-theme="triton"] .pulse-dot {
 .conn-pill-multi {
   box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.65), 0 0 10px rgba(45, 212, 191, 0.28);
 }
+
+/* v2.1.1 360° True Road-Bearing Orbital Pointer (inner bolt & label stay 100% upright) */
+.pin-orbit-ring {
+  position: absolute;
+  inset: -7px;
+  pointer-events: none;
+  border-radius: 999px;
+  will-change: transform;
+}
+
+.pin-orbit-arrow {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid #00e5ff;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95));
+}
+
+.dir-outbound .pin-orbit-arrow {
+  border-bottom-color: #10b981;
+}
+
+.tactical-cam-pin .pin-orbit-arrow {
+  border-bottom-color: #f87171;
+}
+
+.tactical-cam-pin.dir-inbound .pin-orbit-arrow {
+  border-bottom-color: #00e5ff;
+}
+
+.tactical-cam-pin.dir-outbound .pin-orbit-arrow {
+  border-bottom-color: #10b981;
+}
+
+/* v2.1.1 Viewport Station Sort Toggle Pills (📍 ใกล้สุด | ⚡ เร็วสุด) */
+.sort-pill-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  flex-shrink: 0;
+}
+
+.sort-pill-btn {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.sort-pill-btn.active {
+  background: linear-gradient(135deg, #0ea5e9 0%, #10b981 100%);
+  color: #06101f;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.38);
+}
+
+.dist-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 800;
+  border-radius: 999px;
+  background: rgba(14, 116, 144, 0.3);
+  color: #67e8f9;
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  white-space: nowrap;
+}

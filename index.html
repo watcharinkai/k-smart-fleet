@@ -211,7 +211,10 @@
       <!-- Nationwide 77-Province Corridor Filter & Co-Pilot Controls -->
       <div class="cockpit-card p-3.5 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-sm font-bold text-slate-50">🗺️ แผนที่ชาร์จ 77 จังหวัด</h2>
+          <div class="flex items-center gap-1.5 min-w-0">
+            <h2 class="text-sm font-bold text-slate-50 truncate">🗺️ แผนที่ชาร์จ 77 จังหวัด</h2>
+            <span id="radar-count-badge" class="text-[11px] font-bold text-sky-300 px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 tabular-nums shrink-0">0 จุด</span>
+          </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <span id="live-sync-status" class="hidden text-[11px] font-bold text-emerald-300 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35">✓ ล่าสุด</span>
             <span id="custom-station-count-badge" class="hidden text-[11px] font-bold text-amber-300">⭐ 0</span>
@@ -358,11 +361,14 @@
         </div>
       </div>
 
-      <!-- Station & Camera List Cards -->
+      <!-- Viewport-Synced Station & Camera List Cards (v2.1.1) -->
       <div class="cockpit-card p-3.5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold">⚡ รายชื่อสถานี</h3>
-          <span id="radar-count-badge" class="text-xs font-bold theme-text-secondary tabular-nums">0 จุด</span>
+        <div class="flex items-center justify-between gap-2">
+          <h3 id="radar-list-title" class="text-sm font-bold text-slate-50 truncate">⚡ ในหน้าจอนี้ (0 จุด)</h3>
+          <div id="station-sort-bar" class="sort-pill-bar" role="group" aria-label="เรียงลำดับสถานี">
+            <button type="button" class="sort-pill-btn active" data-station-sort="nearest">📍 ใกล้สุด</button>
+            <button type="button" class="sort-pill-btn" data-station-sort="fastest">⚡ เร็วสุด</button>
+          </div>
         </div>
         <div id="radar-station-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <!-- Rendered dynamically by app.js -->
@@ -1317,14 +1323,18 @@
               📍 ดึงพิกัด GPS ปัจจุบัน
             </button>
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-3 gap-2">
             <div>
-              <label for="cs-lat" class="block text-[11px] text-slate-400 mb-0.5">ละติจูด (Lat)</label>
-              <input id="cs-lat" type="number" inputmode="decimal" step="0.00001" required class="cockpit-input tabular-nums text-sm" placeholder="10.49120" />
+              <label for="cs-lat" class="block text-[11px] text-slate-400 mb-0.5">Lat</label>
+              <input id="cs-lat" type="number" inputmode="decimal" step="0.00001" required class="cockpit-input tabular-nums text-xs" placeholder="10.49120" />
             </div>
             <div>
-              <label for="cs-lng" class="block text-[11px] text-slate-400 mb-0.5">ลองจิจูด (Lng)</label>
-              <input id="cs-lng" type="number" inputmode="decimal" step="0.00001" required class="cockpit-input tabular-nums text-sm" placeholder="99.11940" />
+              <label for="cs-lng" class="block text-[11px] text-slate-400 mb-0.5">Lng</label>
+              <input id="cs-lng" type="number" inputmode="decimal" step="0.00001" required class="cockpit-input tabular-nums text-xs" placeholder="99.11940" />
+            </div>
+            <div>
+              <label for="cs-bearing" class="block text-[11px] text-slate-400 mb-0.5">มุมถนน (°)</label>
+              <input id="cs-bearing" type="number" inputmode="numeric" min="0" max="359" class="cockpit-input tabular-nums text-xs" placeholder="0–359" />
             </div>
           </div>
         </div>

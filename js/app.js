@@ -1096,13 +1096,16 @@
   const LIVE_STATIONS_CACHE_KEY = 'k_live_stations_cache';
   const LIVE_STATIONS_SYNCED_AT_KEY = 'k_live_stations_synced_at';
   const LIVE_STATIONS_SCHEMA_KEY = 'k_live_stations_schema';
-  const LIVE_STATIONS_SCHEMA_VERSION = '2.1.0';
+  const LIVE_STATIONS_SCHEMA_VERSION = '2.1.1';
   const NATIONWIDE_DATA_URL = './data/thailand-stations.json';
   const CUSTOM_STATIONS_KEY = 'k_custom_stations';
   let hasAutoSyncedLiveStations = false;
   let nationwidePointsCache = null;
   let nationwideLoadPromise = null;
   let stationListLimit = 30;
+  let currentStationSort = 'nearest'; // 'nearest' | 'fastest'
+  let viewportSyncTimer = null;
+  let lastFilteredRadarPoints = [];
   let selectedStationId = null;
   let stationMarkerMap = new Map();
   let lastMarkerClickAt = 0;
@@ -1370,10 +1373,11 @@
     return `<span class="stall-badge${multiCls} ${sizeCls} tabular-nums">🔌 ${count} หัว</span>`;
   }
 
-  // v2.1.0 Glanceable Multi-Speed Connector Breakdown (`kW × Stalls`)
+  // v2.1.1 Glanceable Multi-Speed Connector Breakdown (`kW × Stalls`, transparent `~kW` for standard operator class)
   function buildConnectorPillsHtml(station, size = 'sheet') {
     const sizeCls = size === 'card' ? 'text-[10px] px-2 py-0.5' : 'text-[11px] px-2.5 py-0.5';
     const conns = normalizeConnectorsList(station);
+    const estPrefix = station?.kwEstimated === true ? '~' : '';
 
     // Case A: Multi-speed or mixed DC/AC tiers -> render each tier as its own compact pill
     if (conns.length >= 2) {
@@ -1383,7 +1387,7 @@
           const tier = isAc ? { bolts: '🔌', pillCls: 'conn-pill-ac' } : getPowerTierMeta(c.powerKw);
           const multiCls = c.count && c.count >= 4 ? ' conn-pill-multi stall-badge-multi' : '';
           const parts = [isAc ? '🔌 AC' : `${tier.bolts} DC`];
-          if (c.powerKw !== null) parts.push(`${c.powerKw}kW`);
+          if (c.powerKw !== null) parts.push(`${estPrefix}${c.powerKw}kW`);
           if (c.count !== null) parts.push(`× ${c.count}`);
           return `<span class="conn-pill ${tier.pillCls}${multiCls} ${sizeCls} tabular-nums">${escapeHtml(parts.join(' '))}</span>`;
         })
@@ -1402,9 +1406,10 @@
 
     if (single.powerKw !== null) {
       const tier = isAc ? { bolts: '🔌', pillCls: 'conn-pill-ac' } : getPowerTierMeta(single.powerKw);
+      const kwText = `${estPrefix}${single.powerKw}kW`;
       const label = count
-        ? `${isAc ? '🔌 AC' : `${tier.bolts} DC`} ${single.powerKw}kW × ${count} หัว`
-        : `${isAc ? '🔌 AC' : `${tier.bolts} DC`} ${single.powerKw}kW`;
+        ? `${isAc ? '🔌 AC' : `${tier.bolts} DC`} ${kwText} × ${count} หัว`
+        : `${isAc ? '🔌 AC' : `${tier.bolts} DC`} ${kwText}`;
       return `<span class="conn-pill ${tier.pillCls}${multiCls} ${sizeCls} tabular-nums">${escapeHtml(label)}</span>`;
     }
 
@@ -1417,6 +1422,41 @@
     return `<span class="conn-pill conn-pill-t1 ${sizeCls}">⚡ จุดชาร์จ EV</span>`;
   }
 
+  function formatDistanceBadgeText(distKm) {
+    if (!Number.isFinite(distKm) || distKm < 0) return '';
+    if (distKm < 1.0) return `📍 ${Math.round(distKm * 1000)} ม.`;
+    return `📍 ${distKm.toFixed(1)} กม.`;
+  }
+
+  function getDistanceReferencePoint() {
+    if (lastGpsFix && Number.isFinite(lastGpsFix.lat) && Number.isFinite(lastGpsFix.lng)) {
+      return {
+        lat: lastGpsFix.lat,
+        lng: lastGpsFix.lng,
+        headingDeg: Number.isFinite(lastGpsFix.headingDeg) ? lastGpsFix.headingDeg : null,
+        speedKmh: Number(lastGpsFix.speedKmh) || 0,
+        isGps: true
+      };
+    }
+    if (leafletMap) {
+      const c = leafletMap.getCenter();
+      return { lat: c.lat, lng: c.lng, headingDeg: null, speedKmh: 0, isGps: false };
+    }
+    return { lat: 10.493, lng: 99.18, headingDeg: null, speedKmh: 0, isGps: false };
+  }
+
+  function buildOrbitalPointerHtml(station, dir) {
+    const rawBearing =
+      Number.isFinite(station?.bearingDeg)
+        ? station.bearingDeg
+        : Number.isFinite(station?.headingDeg)
+        ? station.headingDeg
+        : null;
+    if (dir === 'both' && rawBearing === null) return '';
+    const bearing = rawBearing !== null ? ((Math.round(rawBearing) % 360) + 360) % 360 : dir === 'inbound' ? 0 : 180;
+    return `<span class="pin-orbit-ring" data-bearing="${bearing}" style="transform:rotate(${bearing}deg);"><span class="pin-orbit-arrow"></span></span>`;
+  }
+
   function decodeNationwidePayload(payload) {
     if (!payload || !Array.isArray(payload.stations)) return [];
     const ops = Array.isArray(payload.operators) ? payload.operators : [];
@@ -1427,7 +1467,7 @@
     const out = [];
     for (const row of payload.stations) {
       if (!Array.isArray(row) || row.length < 14) continue;
-      const [id, name, opIdx, provIdx, regIdx, extraRegs, dirCode, highway, lat, lng, powerKwRaw, stallsRaw, rawConns, roamingFlag] = row;
+      const [id, name, opIdx, provIdx, regIdx, extraRegs, dirCode, highway, lat, lng, powerKwRaw, stallsRaw, rawConns, roamingFlag, bearingRaw, kwEstRaw] = row;
       const operator = ops[opIdx] || 'EV Station';
       const opMeta = getOperatorStyleMeta(operator);
       const province = provs[provIdx] || '';
@@ -1436,6 +1476,8 @@
       const direction = dirMap[dirCode] || 'both';
       const powerKw = parseVerifiedPowerKw(powerKwRaw);
       const stallsCount = parseVerifiedStallsCount(stallsRaw);
+      const bearingDeg = bearingRaw !== null && bearingRaw !== undefined && Number.isFinite(Number(bearingRaw)) ? ((Math.round(Number(bearingRaw)) % 360) + 360) % 360 : null;
+      const kwEstimated = kwEstRaw === 1;
       const connectors = Array.isArray(rawConns)
         ? rawConns
             .map((c) => ({
@@ -1467,10 +1509,12 @@
         regionLabel: REGION_BADGE_LABELS[region] || '🇹🇭 ทั่วไทย',
         direction,
         directionLabel: DIRECTION_LABELS[direction] || '⇅ สองฝั่ง',
+        bearingDeg,
         highway: String(highway || (province ? `จ.${province}` : '')),
         lat: Number(lat),
         lng: Number(lng),
         powerKw,
+        kwEstimated,
         stallsCount,
         connectors,
         isRoaming: roamingFlag !== 0,
@@ -1677,6 +1721,7 @@
       regionLabel: '⭐ ปักเอง',
       direction,
       directionLabel: DIRECTION_LABELS[direction] || '⇅ สองฝั่ง',
+      bearingDeg: raw.bearingDeg !== '' && raw.bearingDeg !== null && raw.bearingDeg !== undefined && Number.isFinite(Number(raw.bearingDeg)) ? ((Math.round(Number(raw.bearingDeg)) % 360) + 360) % 360 : null,
       highway: raw.highway || `${Number(raw.lat).toFixed(5)}, ${Number(raw.lng).toFixed(5)}`,
       lat: Number(Number(raw.lat).toFixed(6)),
       lng: Number(Number(raw.lng).toFixed(6)),
@@ -1843,6 +1888,7 @@
     const dirEl = document.getElementById('cs-direction');
     const latEl = document.getElementById('cs-lat');
     const lngEl = document.getElementById('cs-lng');
+    const bearingEl = document.getElementById('cs-bearing');
     const primCurEl = document.getElementById('cs-primary-current');
     const stallsEl = document.getElementById('cs-stalls');
     const powerEl = document.getElementById('cs-power');
@@ -1869,6 +1915,7 @@
     if (dirEl) dirEl.value = prefill.direction || 'both';
     if (latEl) latEl.value = Number.isFinite(Number(prefill.lat)) ? Number(prefill.lat).toFixed(5) : '';
     if (lngEl) lngEl.value = Number.isFinite(Number(prefill.lng)) ? Number(prefill.lng).toFixed(5) : '';
+    if (bearingEl) bearingEl.value = Number.isFinite(Number(prefill.bearingDeg)) ? Math.round(Number(prefill.bearingDeg)) : '';
     if (primCurEl) primCurEl.value = prim.current || 'DC';
     if (stallsEl) stallsEl.value = prim.count || '';
     if (powerEl) powerEl.value = prim.powerKw || (isEdit ? '' : 180);
@@ -1901,6 +1948,8 @@
     const direction = document.getElementById('cs-direction')?.value || 'both';
     const lat = parseFloat(document.getElementById('cs-lat')?.value);
     const lng = parseFloat(document.getElementById('cs-lng')?.value);
+    const bearingRaw = document.getElementById('cs-bearing')?.value.trim();
+    const bearingDeg = bearingRaw !== '' && bearingRaw !== undefined && Number.isFinite(Number(bearingRaw)) ? ((Math.round(Number(bearingRaw)) % 360) + 360) % 360 : null;
     const primCurrent = document.getElementById('cs-primary-current')?.value === 'AC' ? 'AC' : 'DC';
     const primPower = parseVerifiedPowerKw(document.getElementById('cs-power')?.value);
     const primStalls = parseVerifiedStallsCount(document.getElementById('cs-stalls')?.value);
@@ -1934,6 +1983,7 @@
       name,
       operator,
       direction,
+      bearingDeg,
       lat: Number(lat.toFixed(5)),
       lng: Number(lng.toFixed(5)),
       stallsCount: totalStalls,
@@ -2145,6 +2195,12 @@
     const isCam = p.kind === 'camera';
     const isCustom = p.isCustom === true;
     const gmapsUrl = getStationGoogleMapsUrl(p);
+    const refPt = getDistanceReferencePoint();
+    const distKm = Number.isFinite(p.lat) && Number.isFinite(p.lng) ? haversineKm(refPt.lat, refPt.lng, p.lat, p.lng) : null;
+    const distBadgeHtml =
+      distKm !== null
+        ? `<span class="dist-pill-badge text-[11px] px-2.5 py-0.5 tabular-nums">${escapeHtml(formatDistanceBadgeText(distKm))}</span>`
+        : '';
 
     if (isCam) {
       const deleteCamHtml = p.isCustomCamera
@@ -2159,6 +2215,7 @@
             <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-100 border border-slate-600">
               ${escapeHtml(DIRECTION_LABELS[normalizeDirection(p.direction)] || '⇅ สองฝั่ง')}
             </span>
+            ${distBadgeHtml}
           </div>
           <h3 class="text-base font-extrabold text-white leading-snug">${escapeHtml(p.name)}</h3>
           <p class="text-xs text-slate-400">📍 ${escapeHtml(p.highway)}</p>
@@ -2202,6 +2259,7 @@
           <div class="flex flex-wrap items-center gap-1.5">
             ${customBadge}
             ${providerBadge}
+            ${distBadgeHtml}
             ${dirBadge}
             ${roamingBadge}
           </div>
@@ -2401,6 +2459,16 @@
         tapSearchLayer = window.L.layerGroup().addTo(leafletMap);
         rangeRingLayer = window.L.layerGroup().addTo(leafletMap);
 
+        // v2.1.1 Debounced (120ms) Viewport-Synced Station List on map pan & zoom
+        const scheduleViewportListSync = () => {
+          if (viewportSyncTimer) clearTimeout(viewportSyncTimer);
+          viewportSyncTimer = setTimeout(() => {
+            stationListLimit = 30;
+            renderViewportStationList();
+          }, 120);
+        };
+        leafletMap.on('moveend zoomend', scheduleViewportListSync);
+
         // v1.9.2 Tap empty map: close Bottom Sheet if open; otherwise open Radius Search in Bottom Sheet
         leafletMap.on('click', (e) => {
           if (Date.now() - lastClusterClickAt < 450 || Date.now() - lastMarkerClickAt < 350) return;
@@ -2433,10 +2501,11 @@
 
   function renderRadarPoints() {
     const points = getFilteredRadarPoints();
+    lastFilteredRadarPoints = points;
     const countBadge = document.getElementById('radar-count-badge');
     if (countBadge) countBadge.textContent = `${points.length.toLocaleString('th-TH')} จุด`;
 
-    // Update Leaflet Markers (v2.1.0 4-Tier Tactical EV Pins + Bulk Chunked Add for 60fps)
+    // Update Leaflet Markers (v2.1.1 360° Orbital Highway Pointers + 4-Tier Tactical EV Pins + Bulk Chunked Add)
     if (leafletMap && markersLayer && typeof window.L !== 'undefined') {
       markersLayer.clearLayers();
       stationMarkerMap = new Map();
@@ -2446,6 +2515,7 @@
         const isCustom = p.isCustom === true && !isCam;
         const dir = normalizeDirection(p.direction);
         const selectedCls = p.id === selectedStationId ? ' custom-map-pin-selected' : '';
+        const orbitHtml = buildOrbitalPointerHtml(p, dir);
 
         let icon;
         if (isCam) {
@@ -2454,6 +2524,7 @@
           icon = window.L.divIcon({
             className: '',
             html: `<div class="tactical-cam-pin dir-${dir}${selectedCls}" data-station-pin-id="${escapeHtml(p.id)}">
+                     ${orbitHtml}
                      <span class="cam-arrow" style="color:${arrowColor};">${arrowChar}</span>
                      <span class="cam-speed">${p.speedLimit || 90}</span>
                    </div>`,
@@ -2461,16 +2532,10 @@
             iconAnchor: [19, 19]
           });
         } else if (isCustom) {
-          const caretHtml =
-            dir === 'inbound'
-              ? '<span class="pin-caret-top">▲</span>'
-              : dir === 'outbound'
-              ? '<span class="pin-caret-bottom">▼</span>'
-              : '';
           icon = window.L.divIcon({
             className: '',
             html: `<div class="tactical-ev-pin dir-${dir} custom-map-pin-custom${selectedCls}" data-station-pin-id="${escapeHtml(p.id)}" style="background:linear-gradient(135deg,#F59E0B,#FACC15);color:#06101F;">
-                     ${caretHtml}
+                     ${orbitHtml}
                      <span class="pin-bolt" style="font-size:15px;">⭐</span>
                      <span class="pin-micro" style="color:#06101F;">MY</span>
                    </div>`,
@@ -2478,20 +2543,13 @@
             iconAnchor: [20, 20]
           });
         } else {
-          // v2.1.0 3-Layer Tactical EV Badge with 4-Tier Strategic Lightning Icon
           const opMeta = getOperatorStyleMeta(p.operator || p.provider);
           const maxDcKw = getMaxDcPowerKw(p);
           const tier = getPowerTierMeta(maxDcKw);
-          const caretHtml =
-            dir === 'inbound'
-              ? '<span class="pin-caret-top">▲</span>'
-              : dir === 'outbound'
-              ? '<span class="pin-caret-bottom">▼</span>'
-              : '';
           icon = window.L.divIcon({
             className: '',
             html: `<div class="tactical-ev-pin dir-${dir}${selectedCls}" data-station-pin-id="${escapeHtml(p.id)}" data-power-tier="${tier.tier}" style="background:${opMeta.fill};">
-                     ${caretHtml}
+                     ${orbitHtml}
                      <span class="pin-bolt ${tier.boltCls}" style="color:${tier.color};">${tier.bolts}</span>
                      <span class="pin-micro">${escapeHtml(opMeta.micro)}</span>
                    </div>`,
@@ -2519,27 +2577,89 @@
       }
     }
 
-    // Update Station List Cards (Paginated to keep mobile 60fps smooth with 4,400+ stations)
+    renderViewportStationList();
+  }
+
+  // v2.1.1 Viewport-Synced Station List (`map.getBounds()`) + Empty Fallback (10 nearest within 30 km) + Smart Sort
+  function renderViewportStationList() {
     const listEl = document.getElementById('radar-station-list');
     const moreWrap = document.getElementById('radar-station-more-wrap');
+    const titleEl = document.getElementById('radar-list-title');
     if (!listEl) return;
 
-    const sortedList = activeTapSearch
-      ? points
-      : [...points].sort((a, b) => {
-          const aCustom = a.isCustom ? 1 : 0;
-          const bCustom = b.isCustom ? 1 : 0;
-          if (aCustom !== bCustom) return bCustom - aCustom;
-          const aKw = getMaxDcPowerKw(a) || 0;
-          const bKw = getMaxDcPowerKw(b) || 0;
-          if (aKw !== bKw) return bKw - aKw;
-          const aStalls = Number(a.stallsCount) || 0;
-          const bStalls = Number(b.stallsCount) || 0;
-          if (aStalls !== bStalls) return bStalls - aStalls;
-          return 0;
-        });
+    const points = Array.isArray(lastFilteredRadarPoints) && lastFilteredRadarPoints.length > 0 ? lastFilteredRadarPoints : getFilteredRadarPoints();
+    const ref = getDistanceReferencePoint();
+    const useHeadingBoost = ref.isGps && ref.speedKmh >= 15 && Number.isFinite(ref.headingDeg);
+
+    const decorate = (p) => {
+      const distKm = typeof p.distanceKm === 'number' ? p.distanceKm : haversineKm(ref.lat, ref.lng, p.lat, p.lng);
+      let isAhead = false;
+      if (useHeadingBoost) {
+        const bToPin = calculateBearingDeg(ref.lat, ref.lng, p.lat, p.lng);
+        isAhead = angleDiffDeg(ref.headingDeg, bToPin) <= 60;
+      }
+      return { ...p, _distKm: distKm, _isAhead: isAhead };
+    };
+
+    let listSource = [];
+    let headerText = '';
+
+    if (activeTapSearch) {
+      listSource = points.map(decorate);
+      headerText = `🔍 รอบจุดที่แตะ (${listSource.length.toLocaleString('th-TH')} จุด)`;
+    } else if (leafletMap && typeof leafletMap.getBounds === 'function') {
+      const bounds = leafletMap.getBounds();
+      const inBounds = points.filter((p) => bounds.contains([p.lat, p.lng]));
+      if (inBounds.length > 0) {
+        listSource = inBounds.map(decorate);
+        headerText = `⚡ ในหน้าจอนี้ (${inBounds.length.toLocaleString('th-TH')} จุด)`;
+      } else {
+        // Empty-Viewport Fallback: 10 nearest matching stations within 30 km of reference point
+        const nearby30 = points
+          .map(decorate)
+          .filter((p) => p._distKm <= 30)
+          .sort((a, b) => a._distKm - b._distKm)
+          .slice(0, 10);
+        listSource = nearby30;
+        headerText = `⚡ ใกล้บริเวณนี้ (${nearby30.length} จุด)`;
+      }
+    } else {
+      listSource = points.map(decorate);
+      headerText = `⚡ ในหน้าจอนี้ (${listSource.length.toLocaleString('th-TH')} จุด)`;
+    }
+
+    if (titleEl) titleEl.textContent = headerText;
+
+    // Sort according to active pill: 'nearest' (default) vs 'fastest'
+    const sortedList = [...listSource].sort((a, b) => {
+      if (currentStationSort === 'fastest') {
+        const aKw = getMaxDcPowerKw(a) || parseVerifiedPowerKw(a.powerKw) || 0;
+        const bKw = getMaxDcPowerKw(b) || parseVerifiedPowerKw(b.powerKw) || 0;
+        if (aKw !== bKw) return bKw - aKw;
+        const aVer = a.kwEstimated ? 0 : 1;
+        const bVer = b.kwEstimated ? 0 : 1;
+        if (aVer !== bVer) return bVer - aVer;
+        const aStalls = Number(a.stallsCount) || 0;
+        const bStalls = Number(b.stallsCount) || 0;
+        if (aStalls !== bStalls) return bStalls - aStalls;
+        return a._distKm - b._distKm;
+      }
+      // 'nearest' with forward-heading priority when moving
+      const aScore = useHeadingBoost ? (a._isAhead ? a._distKm : a._distKm + 2.5) : a._distKm;
+      const bScore = useHeadingBoost ? (b._isAhead ? b._distKm : b._distKm + 2.5) : b._distKm;
+      return aScore - bScore;
+    });
 
     const visiblePoints = sortedList.slice(0, stationListLimit);
+
+    if (visiblePoints.length === 0) {
+      listEl.innerHTML = `<div class="col-span-full cockpit-subcard p-4 text-center text-xs text-slate-400">ไม่พบสถานีในรัศมี 30 กม. ลองซูมออกหรือเปลี่ยนตัวกรองครับ</div>`;
+      if (moreWrap) {
+        moreWrap.classList.add('hidden');
+        moreWrap.innerHTML = '';
+      }
+      return;
+    }
 
     listEl.innerHTML = visiblePoints
       .map((p) => {
@@ -2552,14 +2672,14 @@
         const tariffWarning = !userCustomRate && tariff && tariff.warning ? tariff.warning : '';
         const dirText = DIRECTION_LABELS[normalizeDirection(p.direction)] || '⇅ สองฝั่ง';
         const connectorPillsHtml = !isCam ? buildConnectorPillsHtml(p, 'card') : '';
-        const distPill =
-          typeof p.distanceKm === 'number'
-            ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 tabular-nums">${p.distanceKm.toFixed(1)} กม.</span>`
-            : '';
+        const distPill = `<span class="dist-pill-badge text-[10px] px-2 py-0.5 tabular-nums">${escapeHtml(formatDistanceBadgeText(p._distKm))}</span>`;
+        const aheadPill = p._isAhead
+          ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/45">↗ ข้างหน้า</span>`
+          : '';
         const badgeHtml = isCam
-          ? `${distPill}<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40">📸 จำกัด ${p.speedLimit || 90}</span>
+          ? `${distPill}${aheadPill}<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-400/40">📸 จำกัด ${p.speedLimit || 90}</span>
              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200">${escapeHtml(dirText)}</span>`
-          : `${isCustom ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ ปักเอง</span>` : ''}${distPill}<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#38BDF8'};">${escapeHtml(p.provider || 'EV')}</span>
+          : `${isCustom ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">⭐ ปักเอง</span>` : ''}${distPill}${aheadPill}<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-slate-950" style="background:${p.providerBadgeBg || '#38BDF8'};">${escapeHtml(p.provider || 'EV')}</span>
              ${connectorPillsHtml}
              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200">${escapeHtml(dirText)}</span>
              ${!isCustom && p.isRoaming === true ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40">🌐 Roaming</span>` : ''}`;
@@ -2614,7 +2734,7 @@
         moreWrap.innerHTML = `<button id="btn-load-more-stations" type="button" class="btn-secondary w-full text-xs">ดูเพิ่มอีก ${Math.min(30, remaining)} สถานี (เหลืออีก ${remaining.toLocaleString('th-TH')} จุด)</button>`;
         document.getElementById('btn-load-more-stations')?.addEventListener('click', () => {
           stationListLimit += 30;
-          renderRadarPoints();
+          renderViewportStationList();
         });
       } else {
         moreWrap.classList.add('hidden');
@@ -5465,6 +5585,18 @@
           c.classList.toggle('active', c === chip);
         });
         renderRadarPoints();
+      });
+    });
+
+    // v2.1.1 Viewport Station Sort Toggle Pills (📍 ใกล้สุด | ⚡ เร็วสุด)
+    document.querySelectorAll('#station-sort-bar [data-station-sort]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentStationSort = btn.dataset.stationSort === 'fastest' ? 'fastest' : 'nearest';
+        stationListLimit = 30;
+        document.querySelectorAll('#station-sort-bar [data-station-sort]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        renderViewportStationList();
       });
     });
 

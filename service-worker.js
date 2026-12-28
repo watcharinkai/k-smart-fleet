@@ -1,4 +1,4 @@
-const CACHE_NAME = 'k-smart-fleet-v1.9.0';
+const CACHE_NAME = 'k-smart-fleet-v1.9.1';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const STATIC_ASSETS = [
   './js/stations77.js',
   './js/app.js',
   './data/backup-template.json',
+  './data/live-stations.json',
   './icons/icon-192.svg',
   './icons/icon-512.svg'
 ];
@@ -40,6 +41,23 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+
+  // Live Cloud Promo/Mega-Hub JSON: Strict Network-First (bypass HTTP cache) with canonical offline fallback
+  if (url.origin === self.location.origin && url.pathname.endsWith('/data/live-stations.json')) {
+    const canonicalUrl = `${url.origin}${url.pathname}`;
+    event.respondWith(
+      fetch(request, { cache: 'no-store' })
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(canonicalUrl, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(canonicalUrl).then((cached) => cached || caches.match('./data/live-stations.json')))
+    );
+    return;
+  }
 
   // Same-origin static assets: Network-First so GitHub Pages updates appear immediately,
   // with seamless Cache Fallback for 100% offline use.

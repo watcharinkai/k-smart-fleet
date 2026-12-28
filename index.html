@@ -241,6 +241,22 @@
           <div id="map-province-results" class="hidden absolute left-0 right-0 mt-1.5 z-[600] max-h-60 overflow-y-auto rounded-2xl bg-slate-900/98 border border-sky-400/40 shadow-2xl divide-y divide-white/10"></div>
         </div>
 
+        <!-- v1.9.1 Live Cloud Promo/Mega-Hub Sync & Custom Station Pinning Action Bar -->
+        <div class="space-y-1.5">
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-sync-live-stations" type="button" class="btn-secondary text-xs px-2.5 border-sky-400/40 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25">
+              🔄 อัปเดตโปร &amp; HUB ล่าสุด
+            </button>
+            <button id="btn-add-custom-station" type="button" class="btn-secondary text-xs px-2.5 border-amber-400/45 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25">
+              📌 + ปักหมุด HUB เอง
+            </button>
+          </div>
+          <div class="flex items-center justify-between gap-2 px-1">
+            <span id="live-sync-status" class="text-[11px] font-medium text-slate-300">อัปเดตล่าสุด: พร้อมซิงก์โปร &amp; Mega Hub</span>
+            <span id="custom-station-count-badge" class="hidden text-[11px] font-bold text-amber-300 shrink-0">⭐ หมุดเอง 0 จุด</span>
+          </div>
+        </div>
+
         <!-- Quick Region Filter Pills -->
         <div id="map-region-chips" class="flex items-center space-x-2 overflow-x-auto no-scrollbar py-1 whitespace-nowrap">
           <button type="button" class="filter-chip active" data-region="all">🇹🇭 ทั้ง 77 จังหวัด</button>
@@ -254,6 +270,7 @@
         <!-- Direction & Category Sub-Filters -->
         <div id="map-filter-chips" class="chip-row">
           <button type="button" class="filter-chip active" data-filter="all">🛰️ ทั้งหมด</button>
+          <button type="button" class="filter-chip" data-filter="promo-mega">🔥 โปรไฟถูก / Mega Hub</button>
           <button type="button" class="filter-chip" data-filter="upbound">⬆️ ขาขึ้น</button>
           <button type="button" class="filter-chip" data-filter="downbound">⬇️ ขาล่อง</button>
           <button type="button" class="filter-chip" data-filter="dc-high">⚡ DC 120–360 kW</button>
@@ -1246,6 +1263,98 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 12: CUSTOM USER STATION PINNING (#modal-custom-station — v1.9.1)
+       ======================================================================= -->
+  <div id="modal-custom-station" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="custom-station-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="custom-station-title" class="text-base sm:text-lg font-extrabold text-amber-300">📌 ปักหมุดสถานีชาร์จ / HUB เอง</h3>
+          <p class="text-xs text-slate-300 mt-0.5">บันทึกจุดชาร์จใหม่ โปรไฟถูก หรือฮับที่เจอระหว่างเดินทาง เก็บไว้ใช้แบบออฟไลน์</p>
+        </div>
+        <button type="button" class="btn-secondary px-3 modal-close-btn shrink-0" data-close="modal-custom-station" aria-label="ปิดหน้าต่าง">✕</button>
+      </div>
+
+      <form id="form-custom-station" class="space-y-3">
+        <input type="hidden" id="cs-edit-id" value="" />
+
+        <div>
+          <label for="cs-name" class="block text-xs font-semibold text-slate-200 mb-1">ชื่อสถานี / จุดชาร์จ *</label>
+          <input id="cs-name" type="text" required class="cockpit-input" placeholder="เช่น Spark EV Hub หัวหิน หรือ ตู้ DC ปั๊มใหม่ กม.120" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="cs-operator" class="block text-xs font-semibold text-slate-200 mb-1">ค่ายผู้ให้บริการ</label>
+            <select id="cs-operator" class="cockpit-input text-sm">
+              <option value="PTT EV Station PluZ">PTT PluZ</option>
+              <option value="PEA VOLTA">PEA VOLTA</option>
+              <option value="EleXA EGAT">EleXA EGAT</option>
+              <option value="Altervim Super Charge">Altervim</option>
+              <option value="Huawei / Spark EV">Huawei / Spark EV</option>
+              <option value="Shell Recharge / Charge+">Charge+</option>
+              <option value="Evolt">Evolt</option>
+              <option value="อื่นๆ">อื่นๆ (ร้านค้า/อิสระ)</option>
+            </select>
+          </div>
+          <div>
+            <label for="cs-direction" class="block text-xs font-semibold text-slate-200 mb-1">ฝั่งถนน</label>
+            <select id="cs-direction" class="cockpit-input text-sm">
+              <option value="both">ทั้งสองฝั่ง</option>
+              <option value="upbound">ขาขึ้น กทม.</option>
+              <option value="downbound">ขาล่อง ใต้</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="cockpit-subcard p-3 space-y-2 border-sky-400/30">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-sky-300">พิกัดแผนที่ (Latitude, Longitude) *</span>
+            <button id="btn-cs-gps" type="button" class="btn-secondary text-xs px-2.5 min-h-[40px] border-sky-400/40 bg-sky-500/15 text-sky-200 shrink-0">
+              📍 ดึงพิกัด GPS ปัจจุบัน
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="cs-lat" class="block text-[11px] text-slate-400 mb-0.5">ละติจูด (Lat)</label>
+              <input id="cs-lat" type="number" inputmode="decimal" step="0.00001" required class="cockpit-input tabular-nums text-sm" placeholder="10.49120" />
+            </div>
+            <div>
+              <label for="cs-lng" class="block text-[11px] text-slate-400 mb-0.5">ลองจิจูด (Lng)</label>
+              <input id="cs-lng" type="number" inputmode="decimal" step="0.00001" required class="cockpit-input tabular-nums text-sm" placeholder="99.11940" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="cs-stalls" class="block text-xs font-semibold text-slate-200 mb-1">จำนวนหัวชาร์จ (หัว CCS2)</label>
+            <input id="cs-stalls" type="number" inputmode="numeric" min="1" max="100" value="4" class="cockpit-input tabular-nums" placeholder="เช่น 12" />
+          </div>
+          <div>
+            <label for="cs-power" class="block text-xs font-semibold text-slate-200 mb-1">กำลังไฟสูงสุด (kW)</label>
+            <input id="cs-power" type="number" inputmode="numeric" min="7" max="1000" value="180" class="cockpit-input tabular-nums" placeholder="เช่น 180–360" />
+          </div>
+        </div>
+
+        <div>
+          <label for="cs-promo" class="block text-xs font-semibold text-slate-200 mb-1">ราคาโปรโมชัน / หมายเหตุ</label>
+          <input id="cs-promo" type="text" class="cockpit-input" placeholder="เช่น โปร 3.90 ฿/หน่วย, เปิด 24 ชม., มีร้านกาแฟ" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="submit" id="btn-cs-submit" class="btn-primary text-sm">
+            💾 บันทึกหมุดสถานี
+          </button>
+          <button type="button" class="btn-secondary text-sm modal-close-btn" data-close="modal-custom-station">
+            ✕ ยกเลิก
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 

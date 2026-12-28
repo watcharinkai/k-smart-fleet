@@ -722,6 +722,16 @@ body[data-theme="emerald"] {
   border: 2px solid #FFFFFF;
 }
 
+.custom-map-pin-mega {
+  border: 2.5px solid #FDE047 !important;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.35), 0 5px 16px rgba(0, 0, 0, 0.55) !important;
+}
+
+.custom-map-pin-custom {
+  border: 2.5px solid #FEF08A !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.42), 0 5px 16px rgba(0, 0, 0, 0.6) !important;
+}
+
 #map-region-chips,
 #map-filter-chips {
   max-width: 100%;

@@ -1238,11 +1238,30 @@
           maxZoom: 18,
           attribution: '&copy; OpenStreetMap contributors'
         }).addTo(leafletMap);
-        markersLayer = window.L.layerGroup().addTo(leafletMap);
+        // v1.9.0 Leaflet MarkerCluster for 60fps smooth nationwide panning & zooming
+        let lastClusterClickAt = 0;
+        if (typeof window.L.markerClusterGroup === 'function') {
+          markersLayer = window.L.markerClusterGroup({
+            maxClusterRadius: 45,
+            spiderfyOnMaxZoom: true,
+            showCoverageOnHover: false
+          });
+          markersLayer.on('clusterclick', () => {
+            lastClusterClickAt = Date.now();
+          });
+          leafletMap.addLayer(markersLayer);
+        } else {
+          markersLayer = window.L.layerGroup().addTo(leafletMap);
+        }
         tapSearchLayer = window.L.layerGroup().addTo(leafletMap);
 
-        // v1.8.0 Tap anywhere on map to find nearby EV chargers
+        // v1.8.0 Tap anywhere on empty map to find nearby EV chargers (ignore clicks on clusters/markers/popups)
         leafletMap.on('click', (e) => {
+          if (Date.now() - lastClusterClickAt < 450) return;
+          const target = e.originalEvent && e.originalEvent.target;
+          if (target && typeof target.closest === 'function' && target.closest('.marker-cluster, .leaflet-marker-icon, .leaflet-popup, .leaflet-control')) {
+            return;
+          }
           handleMapTapSearch(e.latlng.lat, e.latlng.lng, currentSearchRadiusKm);
         });
       }
@@ -1297,25 +1316,38 @@
           </div>
         `
           : `
-          <div style="width:100%;box-sizing:border-box;font-family:'Prompt',sans-serif;line-height:1.5;color:#ffffff;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:7px;padding-right:24px;">
-              <span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:${p.providerBadgeBg || '#0EA5E9'};color:#06101F;">
+          <div style="width:100%;box-sizing:border-box;font-family:'Prompt',sans-serif;line-height:1.42;color:#ffffff;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:5px;padding-right:26px;">
+              <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:${p.providerBadgeBg || '#0EA5E9'};color:#06101F;">
                 ${escapeHtml(p.provider || 'DC Fast Charge')}
               </span>
-              <span style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#1e293b;color:#f8fafc;border:1px solid #475569;">
+              <span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#1e293b;color:#f8fafc;border:1px solid #475569;">
                 ${escapeHtml(p.directionLabel)}
               </span>
             </div>
-            <div style="font-weight:800;font-size:15px;color:#ffffff;margin-bottom:4px;">${escapeHtml(p.name)}</div>
-            <div style="font-size:12px;color:#e2e8f0;margin-bottom:8px;">📍 ${escapeHtml(p.highway)}</div>
-            <div style="background:#16203a;border:1px solid #334155;border-radius:12px;padding:9px 10px;margin-bottom:8px;font-size:12.5px;">
-              <div style="color:#ffffff;font-weight:700;margin-bottom:4px;">🔌 ${escapeHtml(p.chargerCount || p.connectors)}</div>
-              <div style="color:#7dd3fc;font-weight:700;margin-bottom:4px;">⚡ ${escapeHtml(p.powerSpec || `กำลังไฟสูงสุด: ${p.powerKw} kW`)}</div>
-              <div style="color:#6ee7b7;font-weight:700;">💰 ${escapeHtml(p.pricing || 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย')}</div>
+            <div style="font-weight:800;font-size:14px;color:#ffffff;margin-bottom:3px;">${escapeHtml(p.name)}</div>
+            <div style="font-size:11.5px;color:#e2e8f0;margin-bottom:6px;">📍 ${escapeHtml(p.highway)}</div>
+            <div style="display:flex;flex-direction:column;gap:3px;margin-bottom:6px;">
+              <div style="font-size:11px;font-weight:800;padding:3px 7px;border-radius:7px;background:#0c4a6e;color:#bae6fd;border:1px solid #38bdf8;">
+                ⚡ ${escapeHtml(p.fastHeroTag || `DC ${p.powerKw} kW (Nevo Q05 ชาร์จไว 15 นาที)`)}
+              </div>
+              <div style="font-size:11px;font-weight:700;padding:3px 7px;border-radius:7px;background:#064e3b;color:#a7f3d0;border:1px solid #10b981;">
+                💰 ${escapeHtml(p.budgetTag || 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 - 5.80 ฿/หน่วย')}
+              </div>
+              ${
+                p.isRoaming !== false
+                  ? `<div style="font-size:11px;font-weight:700;padding:3px 7px;border-radius:7px;background:#1e1b4b;color:#c7d2fe;border:1px solid #818cf8;">
+                       🌐 ${escapeHtml(p.roamingTag || 'เครือข่าย Roaming Hub (ใช้แอปหลักร่วมได้)')}
+                     </div>`
+                  : ''
+              }
             </div>
-            <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">${escapeHtml(p.note)}</div>
+            <div style="background:#16203a;border:1px solid #334155;border-radius:10px;padding:6px 8px;margin-bottom:7px;font-size:11.5px;">
+              <div style="color:#ffffff;font-weight:700;margin-bottom:2px;">🔌 ${escapeHtml(p.chargerCount || p.connectors)}</div>
+              <div style="color:#cbd5e1;font-weight:500;">${escapeHtml(p.pricing || 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 - 5.80 ฿/หน่วย')}</div>
+            </div>
             <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
-               style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;background:linear-gradient(135deg,#10B981,#38BDF8);color:#06101F;font-weight:800;padding:10px 12px;border-radius:12px;text-decoration:none;font-size:13px;box-sizing:border-box;">
+               style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;background:linear-gradient(135deg,#10B981,#38BDF8);color:#06101F;font-weight:800;padding:8px 12px;border-radius:12px;text-decoration:none;font-size:13px;box-sizing:border-box;">
               🧭 นำทางด้วย Google Maps
             </a>
           </div>
@@ -1323,7 +1355,7 @@
 
         window.L.marker([p.lat, p.lng], { icon })
           .bindTooltip(escapeHtml(p.name), { direction: 'top', offset: [0, -18], opacity: 1 })
-          .bindPopup(popupHtml, { maxWidth: 320 })
+          .bindPopup(popupHtml, { maxWidth: 320, autoPanPaddingTopLeft: [52, 14], autoPanPaddingBottomRight: [14, 14] })
           .addTo(markersLayer);
       });
     }
@@ -1364,8 +1396,13 @@
                 !isCam
                   ? `<div class="rounded-xl bg-black/25 border border-white/10 p-2.5 space-y-1 text-[11px]">
                        <div class="text-slate-100 font-semibold">🔌 ${escapeHtml(p.chargerCount || p.connectors)}</div>
-                       <div class="text-sky-300 font-semibold">⚡ ${escapeHtml(p.powerSpec || `กำลังไฟสูงสุด: ${p.powerKw} kW`)}</div>
-                       <div class="text-emerald-300 font-medium">💰 ${escapeHtml(p.pricing || 'On-Peak: ~7.50 ฿/หน่วย | Off-Peak: ~5.50 – 6.00 ฿/หน่วย')}</div>
+                       <div class="text-sky-300 font-semibold">⚡ ${escapeHtml(p.fastHeroTag || `DC ${p.powerKw} kW (Nevo Q05 ชาร์จไว 15 นาที)`)}</div>
+                       <div class="text-emerald-300 font-semibold">💰 ${escapeHtml(p.budgetTag || 'ราคาประหยัด: Off-Peak เริ่มต้น ~5.50 - 5.80 ฿/หน่วย')}</div>
+                       ${
+                         p.isRoaming !== false
+                           ? `<div class="text-indigo-300 font-semibold">🌐 ${escapeHtml(p.roamingTag || 'เครือข่าย Roaming Hub (ใช้แอปหลักร่วมได้)')}</div>`
+                           : ''
+                       }
                      </div>`
                   : ''
               }
@@ -2058,13 +2095,16 @@
       }
     }
 
-    // 7. Operator / Station Detection
+    // 7. Operator / Station Detection (v1.9.0 EVAT Consortium Networks)
     const stationRules = [
-      { re: /pluz|ev\s*station|ปตท\.?\s*ev/i, name: 'PTT EV Station PluZ' },
-      { re: /pea\s*volta|volta/i, name: 'PEA VOLTA' },
-      { re: /elexa|egat/i, name: 'EleXA EGAT' },
-      { re: /evolt/i, name: 'Evolt Charging Station' },
+      { re: /altervim|อัลเทอร์วิม|lotus.*super\s*charge/i, name: 'Altervim Super Charge' },
+      { re: /charge\+|charge\s*plus|shell\s*recharge/i, name: 'Shell Recharge / Charge+' },
+      { re: /elexa|egat|กฟผ/i, name: 'EleXA EGAT' },
+      { re: /pea\s*volta|volta|การไฟฟ้าส่วนภูมิภาค/i, name: 'PEA VOLTA' },
+      { re: /pluz|ev\s*station|ปตท\.?\s*ev|ptt\s*pluz/i, name: 'PTT EV Station PluZ' },
+      { re: /evolt/i, name: 'Evolt' },
       { re: /r[eê]ver|sharger/i, name: 'RÊVERSharger' },
+      { re: /bluport/i, name: 'Bluport EV Station' },
       { re: /bangchak|บางจาก/i, name: 'บางจาก' },
       { re: /\bptt\b|ปตท/i, name: 'ปตท.' },
       { re: /\bshell\b|เชลล์/i, name: 'Shell' },

@@ -594,7 +594,7 @@ body[data-theme="emerald"] {
 /* Leaflet Map Container */
 #radar-map {
   width: 100%;
-  height: 360px;
+  height: 430px;
   border-radius: 18px;
   overflow: hidden;
   border: 1px solid var(--border-accent);
@@ -604,7 +604,7 @@ body[data-theme="emerald"] {
 
 @media (min-width: 768px) {
   #radar-map {
-    height: 440px;
+    height: 480px;
   }
 }
 
@@ -726,6 +726,63 @@ body[data-theme="emerald"] {
 #map-filter-chips {
   max-width: 100%;
   min-width: 0;
+}
+
+/* v1.9.0 High-Contrast Cockpit MarkerCluster Styling (immune to 0px pane max-width collapse) */
+.leaflet-marker-pane .leaflet-marker-icon,
+.leaflet-marker-pane .marker-cluster,
+.leaflet-marker-pane .marker-cluster div,
+.leaflet-marker-pane .marker-cluster span {
+  max-width: none !important;
+}
+
+.marker-cluster,
+.marker-cluster-small,
+.marker-cluster-medium,
+.marker-cluster-large {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  margin-left: -22px !important;
+  margin-top: -22px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background-color: rgba(56, 189, 248, 0.30) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.65) !important;
+}
+
+.marker-cluster div,
+.marker-cluster-small div,
+.marker-cluster-medium div,
+.marker-cluster-large div {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  border-radius: 999px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: linear-gradient(135deg, #059669 0%, #0284c7 100%) !important;
+  color: #ffffff !important;
+  font-family: var(--font-mono) !important;
+  font-weight: 800 !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  border: 2px solid #e0f2fe !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55) !important;
+}
+
+.marker-cluster span {
+  line-height: 1 !important;
+}
+
+.marker-cluster-large div {
+  background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%) !important;
 }
 
 /* Filter Chips Row */

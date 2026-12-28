@@ -232,13 +232,13 @@
           </button>
         </div>
 
-        <!-- Province / District Quick-Search Bar -->
-        <div class="relative">
+        <!-- Province / District Quick-Search Bar (v1.9.4 Solid Opaque Stacking Context) -->
+        <div id="map-search-wrapper" class="map-search-wrapper">
           <div class="flex gap-2">
-            <input id="map-province-search" type="search" autocomplete="off" class="cockpit-input search-province-input text-sm flex-1 border-slate-700 text-slate-50 placeholder-slate-400" placeholder="🔍 พิมพ์ชื่อจังหวัดหรืออำเภอ... (เช่น ภูเก็ต, สตูล, น่าน, ปากบารา)" />
+            <input id="map-province-search" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" class="cockpit-input search-province-input text-sm flex-1 border-slate-700 text-slate-50 placeholder-slate-400" placeholder="🔍 พิมพ์ชื่อจังหวัด อำเภอ หรือค่ายชาร์จ... (เช่น ชุมพร, ไชยา, PTT)" />
             <button id="btn-clear-province-search" type="button" class="hidden btn-secondary px-3 text-xs shrink-0" aria-label="ล้างคำค้นหา">✕</button>
           </div>
-          <div id="map-province-results" class="hidden absolute left-0 right-0 mt-1.5 z-[600] max-h-60 overflow-y-auto rounded-2xl bg-slate-900/98 border border-sky-400/40 shadow-2xl divide-y divide-white/10"></div>
+          <div id="map-province-results" class="search-suggestions hidden" role="listbox" aria-label="ผลการค้นหาจังหวัดและสถานีชาร์จ"></div>
         </div>
 
         <!-- v1.9.3 Verified Station Sync & Custom Station Pinning Action Bar -->

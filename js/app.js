@@ -4372,46 +4372,139 @@
       document.getElementById('input-import-json')?.click();
     });
 
-    // v1.8.0 Province Quick-Search Bar (All 77 Provinces + Districts)
+    // v1.9.4 Smart Thai Province-First & Station Search Bar (Solid Opaque Dropdown)
+    const searchWrapper = document.getElementById('map-search-wrapper');
     const provInput = document.getElementById('map-province-search');
     const provResults = document.getElementById('map-province-results');
     const provClearBtn = document.getElementById('btn-clear-province-search');
+
+    const cleanStationMatchText = (str) =>
+      String(str || '')
+        .replace(/สถานีชาร์จ|จุดชาร์จ|ตู้ชาร์จ|ไฟฟ้า|charging\s*station/gi, '')
+        .trim()
+        .toLowerCase();
+
+    const closeSearchDropdown = () => {
+      provResults?.classList.add('hidden');
+    };
+
+    const PRIORITY_PROVINCES = ['ชุมพร', 'สุราษฎร์ธานี', 'ประจวบคีรีขันธ์', 'เพชรบุรี', 'สมุทรสงคราม', 'สมุทรสาคร', 'กรุงเทพมหานคร', 'นนทบุรี'];
 
     const renderProvinceSuggestions = (rawQuery) => {
       if (!provResults) return;
       const q = (rawQuery || '').trim().toLowerCase();
       provClearBtn?.classList.toggle('hidden', !q);
       if (!q) {
-        provResults.classList.add('hidden');
+        closeSearchDropdown();
         provResults.innerHTML = '';
         currentProvinceFilter = '';
         renderRadarPoints();
         return;
       }
 
-      const matches = PROVINCE_INDEX.filter(
-        (p) =>
-          p.province.toLowerCase().includes(q) ||
-          p.districts.some((d) => d.toLowerCase().includes(q))
-      ).slice(0, 10);
+      const chargers = getAllRadarPoints().filter((p) => p.kind === 'charger');
 
-      if (matches.length === 0) {
-        provResults.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-400">ไม่พบจังหวัดหรืออำเภอ "${escapeHtml(rawQuery)}"</div>`;
+      // 1. Build live unique province index & rank Province Matches FIRST (prefix -> includes)
+      const provMap = new Map();
+      chargers.forEach((s) => {
+        const prov = (s.province || '').trim();
+        if (!prov) return;
+        if (!provMap.has(prov)) {
+          provMap.set(prov, {
+            province: prov,
+            regionLabel: s.regionLabel || '',
+            lat: s.lat,
+            lng: s.lng,
+            count: 1
+          });
+        } else {
+          provMap.get(prov).count += 1;
+        }
+      });
+
+      const provinceMatches = Array.from(provMap.values())
+        .filter((m) => m.province.toLowerCase().includes(q))
+        .sort((a, b) => {
+          const aStart = a.province.toLowerCase().startsWith(q) ? 0 : 1;
+          const bStart = b.province.toLowerCase().startsWith(q) ? 0 : 1;
+          if (aStart !== bStart) return aStart - bStart;
+          const aPrio = PRIORITY_PROVINCES.indexOf(a.province);
+          const bPrio = PRIORITY_PROVINCES.indexOf(b.province);
+          if (aPrio !== -1 || bPrio !== -1) {
+            if (aPrio === -1) return 1;
+            if (bPrio === -1) return -1;
+            return aPrio - bPrio;
+          }
+          if (b.count !== a.count) return b.count - a.count;
+          return a.province.localeCompare(b.province, 'th');
+        })
+        .slice(0, 6);
+
+      // 2. Specific Station / Branch / Operator Matches SECOND (strip boilerplate "สถานีชาร์จ/จุดชาร์จ/ตู้ชาร์จ")
+      const remainingSlots = Math.max(3, 10 - provinceMatches.length);
+      const stationMatches = chargers
+        .map((s) => {
+          const cleanedName = cleanStationMatchText(s.name);
+          const op = String(s.operator || s.provider || '').toLowerCase();
+          const dist = String(s.district || '').toLowerCase();
+          const startsName = cleanedName.startsWith(q) || dist.startsWith(q) || op.startsWith(q);
+          const includesMatch = cleanedName.includes(q) || dist.includes(q) || op.includes(q);
+          if (!includesMatch) return null;
+          return { station: s, score: startsName ? 0 : 1 };
+        })
+        .filter(Boolean)
+        .sort((a, b) => {
+          if (a.score !== b.score) return a.score - b.score;
+          const aPrio = PRIORITY_PROVINCES.indexOf(a.station.province || '');
+          const bPrio = PRIORITY_PROVINCES.indexOf(b.station.province || '');
+          if (aPrio !== -1 || bPrio !== -1) {
+            if (aPrio === -1) return 1;
+            if (bPrio === -1) return -1;
+            if (aPrio !== bPrio) return aPrio - bPrio;
+          }
+          return (b.station.powerKw || 0) - (a.station.powerKw || 0);
+        })
+        .slice(0, remainingSlots)
+        .map((x) => x.station);
+
+      if (provinceMatches.length === 0 && stationMatches.length === 0) {
+        provResults.innerHTML = `<div class="px-4 py-3.5 text-xs text-slate-300 bg-[#0b1329]">ไม่พบจังหวัดหรือสถานีชาร์จที่ตรงกับ "${escapeHtml(rawQuery)}"</div>`;
       } else {
-        provResults.innerHTML = matches
-          .map(
-            (m) => `
-          <button type="button" class="w-full text-left px-3.5 py-2.5 min-h-[48px] hover:bg-sky-500/15 flex items-center justify-between gap-2 text-xs"
-            data-pick-province="${escapeHtml(m.province)}" data-pick-lat="${m.lat}" data-pick-lng="${m.lng}">
-            <div>
-              <span class="font-extrabold text-slate-100">${escapeHtml(m.province)}</span>
-              <span class="text-slate-400 ml-1">(${escapeHtml(m.districts.slice(0, 2).join(', '))})</span>
-            </div>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-sky-300 shrink-0">${escapeHtml(m.regionLabel)} • ${m.count} จุด</span>
-          </button>
-        `
-          )
-          .join('');
+        const parts = [];
+        if (provinceMatches.length > 0) {
+          parts.push(`<div class="search-suggestion-section">📍 จังหวัดที่พบ (${provinceMatches.length})</div>`);
+          provinceMatches.forEach((m) => {
+            parts.push(`
+              <button type="button" class="search-suggestion-item" role="option"
+                data-pick-province="${escapeHtml(m.province)}" data-pick-lat="${m.lat}" data-pick-lng="${m.lng}">
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs sm:text-sm font-extrabold text-slate-50 leading-snug">📍 จังหวัด${escapeHtml(m.province)} (${m.count} จุด)</div>
+                </div>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40 shrink-0 whitespace-nowrap">${escapeHtml(m.regionLabel || 'ไทย')}</span>
+              </button>
+            `);
+          });
+        }
+        if (stationMatches.length > 0) {
+          parts.push(`<div class="search-suggestion-section">⚡ สถานี / สาขา / ค่ายชาร์จ (${stationMatches.length})</div>`);
+          stationMatches.forEach((s) => {
+            parts.push(`
+              <button type="button" class="search-suggestion-item" role="option"
+                data-pick-station-id="${escapeHtml(s.id)}">
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-bold text-slate-100 leading-snug">⚡ ${escapeHtml(s.name)}</div>
+                  <div class="text-[11px] text-slate-400 leading-tight mt-0.5">${escapeHtml(s.operator || s.provider || 'DC Fast Charge')} • ${s.powerKw || 120} kW</div>
+                </div>
+                ${
+                  s.province
+                    ? `<span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-emerald-300 border border-emerald-400/35 shrink-0 whitespace-nowrap">${escapeHtml(s.province)}</span>`
+                    : ''
+                }
+              </button>
+            `);
+          });
+        }
+        provResults.innerHTML = parts.join('');
       }
       provResults.classList.remove('hidden');
 
@@ -4420,8 +4513,11 @@
           const prov = btn.dataset.pickProvince;
           const lat = Number(btn.dataset.pickLat);
           const lng = Number(btn.dataset.pickLng);
-          if (provInput) provInput.value = prov;
-          provResults.classList.add('hidden');
+          if (provInput) {
+            provInput.value = prov;
+            provInput.blur();
+          }
+          closeSearchDropdown();
           clearTapRadiusSearch(true);
           currentProvinceFilter = prov;
           currentMapRegion = 'all';
@@ -4430,18 +4526,62 @@
           });
           renderRadarPoints();
           if (leafletMap) {
-            leafletMap.flyTo([lat, lng], 11, { duration: 0.65 });
+            leafletMap.flyTo([lat, lng], 10, { duration: 0.6 });
           }
           showToast(`แสดงจุดชาร์จ EV ในจังหวัด${prov}`, 'info');
+        });
+      });
+
+      provResults.querySelectorAll('[data-pick-station-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const stId = btn.dataset.pickStationId;
+          const found = getAllRadarPoints().find((item) => item.id === stId);
+          if (!found) return;
+          if (provInput) {
+            provInput.value = found.name;
+            provInput.blur();
+          }
+          closeSearchDropdown();
+          clearTapRadiusSearch(true);
+          currentProvinceFilter = found.province || found.name;
+          currentMapRegion = 'all';
+          document.querySelectorAll('#map-region-chips .filter-chip').forEach((c) => {
+            c.classList.toggle('active', c.dataset.region === 'all');
+          });
+          renderRadarPoints();
+          if (leafletMap) {
+            leafletMap.setView([found.lat, found.lng], 13, { animate: true });
+          }
+          openStationBottomSheet(found, { pan: false });
         });
       });
     };
 
     provInput?.addEventListener('input', (e) => renderProvinceSuggestions(e.target.value));
+    provInput?.addEventListener('focus', () => {
+      if (provInput.value && provInput.value.trim()) {
+        renderProvinceSuggestions(provInput.value);
+      }
+    });
+    provInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeSearchDropdown();
+        provInput.blur();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!provResults || provResults.classList.contains('hidden')) return;
+      if (searchWrapper && !searchWrapper.contains(e.target)) {
+        closeSearchDropdown();
+      }
+    });
     provClearBtn?.addEventListener('click', () => {
-      if (provInput) provInput.value = '';
+      if (provInput) {
+        provInput.value = '';
+        provInput.blur();
+      }
       currentProvinceFilter = '';
-      provResults?.classList.add('hidden');
+      closeSearchDropdown();
       provClearBtn.classList.add('hidden');
       clearTapRadiusSearch(true);
       renderRadarPoints();

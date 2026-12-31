@@ -68,7 +68,14 @@
   </aside>
 
   <!-- Top App Header -->
-  <header class="sticky top-0 z-[1250] backdrop-blur-lg bg-slate-950/85 border-b border-white/10">
+  <header id="app-header" class="sticky top-0 z-[1250] backdrop-blur-lg bg-slate-950/85 border-b border-white/10">
+    <!-- v2.1.2 LINE / Facebook In-App Browser Bouncer Bar (Hidden unless in LINE/FB webview) -->
+    <div id="inapp-browser-warning" class="inapp-browser-warning hidden" role="alert">
+      <div class="max-w-5xl mx-auto px-3.5 py-2 text-center text-xs font-bold leading-snug">
+        ⚠️ แตะจุด ๓ จุดมุมบนขวา ➔ เลือก "เปิดด้วยเบราว์เซอร์อื่น" เพื่อติดตั้งแอปและใช้งานได้เต็มจอ
+      </div>
+    </div>
+
     <div class="max-w-5xl mx-auto px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2.5">
       <div class="flex items-center gap-2.5 min-w-0 flex-1">
         <div id="app-logo" class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-base shadow-lg shrink-0 cursor-pointer select-none active:scale-95 transition-transform"
@@ -557,6 +564,18 @@
   <!-- =======================================================================
        BOTTOM 5-TAB NAVIGATION BAR (THUMB-ZONE ERGONOMICS)
        ======================================================================= -->
+  <!-- v2.1.2 One-Tap Floating PWA Install Banner (Hidden until beforeinstallprompt; auto-hidden in standalone) -->
+  <aside id="pwa-install-banner" class="pwa-install-banner hidden" role="region" aria-label="ติดตั้งแอปลงหน้าจอหลัก">
+    <div class="pwa-install-card">
+      <button id="btn-pwa-install" type="button" class="pwa-install-cta">
+        📲 แตะติดตั้งแอป K Smart Fleet ลงหน้าจอหลัก
+      </button>
+      <button id="btn-pwa-install-close" type="button" class="pwa-install-close" aria-label="ปิดแถบติดตั้งแอป">
+        ✕
+      </button>
+    </div>
+  </aside>
+
   <nav class="bottom-nav" aria-label="เมนูหลักด้านล่าง">
     <div class="bottom-nav-inner">
       <button type="button" class="nav-tab-btn active" data-tab="home" aria-label="หน้าหลัก">

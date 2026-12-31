@@ -6642,6 +6642,131 @@
     updateBatteryRangeRing
   };
 
+  // =========================================================================
+  // 13C. v2.1.2 ONE-TAP PWA INSTALL BANNER & LINE / FACEBOOK IN-APP BOUNCER
+  // =========================================================================
+  const PWA_DISMISS_SESSION_KEY = 'k_pwa_install_dismissed';
+  let deferredInstallPrompt = null;
+  let pwaInstallDismissed = false;
+  try {
+    pwaInstallDismissed = window.sessionStorage.getItem(PWA_DISMISS_SESSION_KEY) === 'true';
+  } catch (_) {}
+
+  function isStandaloneMode() {
+    try {
+      if (window.navigator && window.navigator.standalone === true) return true;
+      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function isInAppBrowser(uaStr) {
+    const ua = typeof uaStr === 'string' ? uaStr : (window.navigator && window.navigator.userAgent) || '';
+    return /Line/i.test(ua) || /FBAN|FBAV/i.test(ua);
+  }
+
+  function syncInAppBrowserWarning() {
+    const bar = document.getElementById('inapp-browser-warning');
+    if (!bar) return;
+    if (isInAppBrowser() && !isStandaloneMode()) {
+      bar.classList.remove('hidden');
+    } else {
+      bar.classList.add('hidden');
+    }
+  }
+
+  function hidePwaInstallBanner(removeEl = false) {
+    const banner = document.getElementById('pwa-install-banner');
+    if (!banner) return;
+    banner.classList.add('hidden');
+    if (removeEl && banner.parentNode) {
+      banner.parentNode.removeChild(banner);
+    }
+  }
+
+  function syncPwaInstallBanner() {
+    const banner = document.getElementById('pwa-install-banner');
+    if (!banner) return;
+    if (isStandaloneMode() || pwaInstallDismissed || !deferredInstallPrompt) {
+      banner.classList.add('hidden');
+    } else {
+      banner.classList.remove('hidden');
+    }
+  }
+
+  // Capture beforeinstallprompt as early as possible so early browser prompts are never missed
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    if (isStandaloneMode()) {
+      deferredInstallPrompt = null;
+      hidePwaInstallBanner(false);
+      return;
+    }
+    deferredInstallPrompt = e;
+    syncPwaInstallBanner();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    hidePwaInstallBanner(true);
+    showToast('📲 ติดตั้งแอป K Smart Fleet ลงหน้าจอหลักเรียบร้อยแล้วครับ!', 'success');
+  });
+
+  function initPwaInstallAndInAppGuidance() {
+    syncInAppBrowserWarning();
+    syncPwaInstallBanner();
+
+    try {
+      const mql = window.matchMedia && window.matchMedia('(display-mode: standalone)');
+      if (mql && typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', () => {
+          syncInAppBrowserWarning();
+          syncPwaInstallBanner();
+        });
+      }
+    } catch (_) {}
+
+    document.getElementById('btn-pwa-install')?.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) {
+        hidePwaInstallBanner(false);
+        return;
+      }
+      const promptEvent = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      try {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          hidePwaInstallBanner(true);
+          showToast('📲 กำลังติดตั้งแอป K Smart Fleet ลงหน้าจอหลัก...', 'success');
+        } else {
+          pwaInstallDismissed = true;
+          try {
+            window.sessionStorage.setItem(PWA_DISMISS_SESSION_KEY, 'true');
+          } catch (_) {}
+          hidePwaInstallBanner(false);
+        }
+      } catch (_) {
+        hidePwaInstallBanner(false);
+      }
+    });
+
+    document.getElementById('btn-pwa-install-close')?.addEventListener('click', () => {
+      pwaInstallDismissed = true;
+      try {
+        window.sessionStorage.setItem(PWA_DISMISS_SESSION_KEY, 'true');
+      } catch (_) {}
+      hidePwaInstallBanner(false);
+    });
+  }
+
+  window.SmartFleetPwa = {
+    isStandaloneMode,
+    isInAppBrowser,
+    syncInAppBrowserWarning,
+    syncPwaInstallBanner
+  };
+
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
       navigator.serviceWorker.register('./service-worker.js', { scope: './' }).catch((err) => {
@@ -6657,6 +6782,7 @@
     ensureFirstInstalledTimestamp();
     await loadInitialState();
     bindEvents();
+    initPwaInstallAndInAppGuidance();
     loadRadarDistancePref();
     syncPresetRatesUi();
     updateLiveSyncStatusUi();

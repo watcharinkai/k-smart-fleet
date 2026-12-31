@@ -380,7 +380,7 @@
     data.appTitle = 'K Smart Fleet Hub';
     data.vehicles.forEach((v) => {
       if (v.id === 'nevo-q05-ultra' && v.name === 'Nevo Q05 Ultra') v.name = 'เจ้าสีหมอก';
-      if (v.id === 'nevo-q05-ultra' && v.nickname === 'ไพลินคู่ใจ') v.nickname = '';
+      if (v.id === 'nevo-q05-ultra' && v.nickname) v.nickname = '';
       if (v.plate && (/0969|0906/i.test(v.plate) || v.plate === 'CHANGAN Q05')) v.plate = 'Nevo Q05';
       if (v.status === 'Day 1 Ready') v.status = 'พร้อมออกเดินทาง';
       if (v.statusNote === 'เตรียมรับรถวันแรก') v.statusNote = 'ไฟฟ้า 100%';
@@ -3484,7 +3484,7 @@
     if (spinner) spinner.classList.remove('hidden');
     if (msg) {
       msg.className = 'text-xs font-bold text-sky-300 leading-snug';
-      msg.textContent = 'ไพลินกำลังอ่านตัวเลขจากภาพถ่าย...';
+      msg.textContent = 'กำลังอ่านตัวเลขจากภาพถ่าย...';
     }
     if (detail) detail.textContent = '';
     document.querySelectorAll('#form-quicklog .ocr-autofilled').forEach((el) => {
@@ -4566,14 +4566,13 @@
   }
 
   function exportJsonBackup() {
-    const dateStamp = new Date().toISOString().slice(0, 10);
     const payload = buildBackupPayload();
     downloadFile(
-      `K_SmartFleet_Backup_${dateStamp}.json`,
+      'k-smart-fleet-backup.json',
       JSON.stringify(payload, null, 2),
       'application/json;charset=utf-8'
     );
-    showToast('ส่งออกไฟล์สำรองฐานข้อมูล JSON (รวมหมุดสถานี & ค่าไฟโฮมสเตย์) เรียบร้อยแล้ว');
+    showToast('ส่งออกไฟล์สำรอง k-smart-fleet-backup.json เรียบร้อยแล้ว');
   }
 
   function exportLogsCsv() {

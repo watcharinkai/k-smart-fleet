@@ -1,7 +1,7 @@
 {
-  "name": "K Smart Fleet Hub — ไพลินคู่ใจครูไก่",
+  "name": "K Smart Fleet Hub",
   "short_name": "K Smart Fleet",
-  "description": "ระบบสมุดพกดูแลรถอัจฉริยะ Offline-First สำหรับ เจ้าสีหมอก (Nevo Q05 Ultra) และ เจ้านิล (Triton 4WD)",
+  "description": "ระบบสมุดพกดูแลรถอัจฉริยะ Offline-First สำหรับรถไฟฟ้า EV และรถใช้น้ำมัน พร้อมแผนที่จุดชาร์จครบ 77 จังหวัดทั่วไทย",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

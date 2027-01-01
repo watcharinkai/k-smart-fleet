@@ -449,12 +449,46 @@
       <!-- Garage Header + Add New Vehicle CTA -->
       <div class="cockpit-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-extrabold">🚘 สมุดประจำรถ & คลังข้อมูลรถคู่ใจ</h2>
+          <h2 class="text-base font-extrabold">🚘 สมุดประจำรถ &amp; คลังข้อมูลรถคู่ใจ</h2>
           <p id="garage-active-label" class="text-xs text-slate-400">กำลังดูข้อมูลรถของคุณ</p>
         </div>
         <button id="btn-garage-add-vehicle" type="button" class="btn-primary text-sm px-4">
           + เพิ่มรถคันใหม่
         </button>
+      </div>
+
+      <!-- v2.2.0 Monthly Financial Summary Card (สรุปผลการเงินรายเดือน) -->
+      <div id="monthly-financial-summary-card" class="cockpit-card cockpit-card-accent p-4 space-y-3" aria-label="สรุปผลการเงินรายเดือน">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-50 whitespace-nowrap">📊 สรุปผลการเงินรายเดือน</h3>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input id="financial-month-picker" type="month" class="cockpit-input fin-month-input tabular-nums text-xs" aria-label="เลือกเดือนที่สรุปผล" />
+            <button id="btn-garage-add-income" type="button" class="btn-secondary text-xs px-2.5 min-h-[40px] border-emerald-400/45 bg-emerald-500/15 text-emerald-200 whitespace-nowrap">
+              + รายรับ
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="cockpit-subcard p-2.5 text-center space-y-0.5 border-rose-500/25">
+            <div class="text-[11px] font-semibold text-slate-400">รายจ่ายรวม</div>
+            <div id="fin-total-expense" class="text-sm sm:text-base font-extrabold text-rose-300 tabular-nums">฿0</div>
+          </div>
+          <div class="cockpit-subcard p-2.5 text-center space-y-0.5 border-emerald-500/25">
+            <div class="text-[11px] font-semibold text-slate-400">รายรับรวม</div>
+            <div id="fin-total-income" class="text-sm sm:text-base font-extrabold text-emerald-300 tabular-nums">฿0</div>
+          </div>
+          <div id="fin-net-card" class="cockpit-subcard p-2.5 text-center space-y-0.5 border-emerald-400/40">
+            <div class="text-[11px] font-semibold text-slate-300">ผลตอบแทนสุทธิ</div>
+            <div id="fin-net-return" class="text-sm sm:text-base font-extrabold text-emerald-400 tabular-nums">฿0</div>
+          </div>
+        </div>
+
+        <div id="fin-income-list" class="space-y-2">
+          <!-- Monthly income entries rendered dynamically by app.js -->
+        </div>
       </div>
 
       <!-- Garage Sub-tabs -->
@@ -620,6 +654,16 @@
         <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-quicklog" aria-label="ปิดหน้าต่าง">✕</button>
       </div>
 
+      <!-- v2.2.0 Top Segmented Tabs: ค่าใช้จ่าย (Default) | รายรับ -->
+      <div id="ql-entry-type-tabs" class="ql-segmented-tabs" role="tablist" aria-label="ประเภทการบันทึก">
+        <button id="btn-ql-tab-expense" type="button" role="tab" aria-selected="true" class="ql-seg-btn active" data-ql-entry-tab="expense">
+          💸 ค่าใช้จ่าย
+        </button>
+        <button id="btn-ql-tab-income" type="button" role="tab" aria-selected="false" class="ql-seg-btn" data-ql-entry-tab="income">
+          💰 รายรับ
+        </button>
+      </div>
+
       <form id="form-quicklog" class="space-y-3">
         <!-- v2.0.1 Quick Scan & Voice Actions -->
         <div class="space-y-2">
@@ -779,6 +823,67 @@
 
         <button type="submit" class="btn-primary w-full text-base">
           💾 บันทึก
+        </button>
+      </form>
+
+      <!-- v2.2.0 Income Logging Form (Shown when รายรับ tab is selected) -->
+      <form id="form-quicklog-income" class="hidden space-y-3">
+        <div class="space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-inc-scan-receipt" type="button" class="btn-primary text-xs sm:text-sm px-3">
+              📷 สแกนสลิป / บิล (OCR)
+            </button>
+            <button id="btn-inc-scan-gallery" type="button" class="btn-secondary text-xs sm:text-sm px-3 border-emerald-400/40 text-emerald-200">
+              🖼️ เลือกจากอัลบั้ม
+            </button>
+          </div>
+          <input type="file" id="input-inc-camera" accept="image/*" capture="environment" class="hidden" />
+          <input type="file" id="input-inc-gallery" accept="image/*" class="hidden" />
+          <input type="hidden" id="inc-ocr-image-ref" value="" />
+
+          <!-- Live Income OCR Status Banner -->
+          <div id="inc-ocr-status" class="hidden cockpit-subcard p-3 space-y-1.5 border-emerald-400/40">
+            <div class="flex items-center gap-3">
+              <img id="inc-ocr-preview" src="" alt="ตัวอย่างสลิป" class="hidden w-12 h-12 rounded-xl object-cover border border-white/15 shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <span id="inc-ocr-spinner" class="ocr-spinner shrink-0" aria-hidden="true"></span>
+                  <span id="inc-ocr-message" class="text-xs font-bold text-emerald-300 leading-snug">กำลังอ่านยอดเงินและวันที่จากสลิป...</span>
+                </div>
+                <p id="inc-ocr-detail" class="text-[11px] text-slate-400 mt-0.5 leading-snug"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="inc-date" class="block text-xs font-semibold text-slate-300 mb-1">วันที่ *</label>
+            <input id="inc-date" type="date" required class="cockpit-input tabular-nums text-sm" />
+          </div>
+          <div>
+            <label for="inc-amount" class="block text-xs font-semibold text-slate-300 mb-1">จำนวนเงิน (บาท) *</label>
+            <input id="inc-amount" type="number" inputmode="decimal" step="0.01" min="0.01" required class="cockpit-input tabular-nums text-sm" placeholder="0.00" />
+          </div>
+        </div>
+
+        <div>
+          <label for="inc-category" class="block text-xs font-semibold text-slate-300 mb-1">ประเภทรายรับ</label>
+          <select id="inc-category" class="cockpit-input text-sm">
+            <option value="ค่าวิทยากร">ค่าวิทยากร</option>
+            <option value="ค่าพาหนะ">ค่าพาหนะ</option>
+            <option value="ค่าขนส่ง">ค่าขนส่ง</option>
+            <option value="อื่นๆ">อื่นๆ</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="inc-description" class="block text-xs font-semibold text-slate-300 mb-1">บันทึกเพิ่มเติม</label>
+          <textarea id="inc-description" rows="2" class="cockpit-input text-sm py-2.5" placeholder="รายละเอียดงาน / หน่วยงาน / เส้นทาง"></textarea>
+        </div>
+
+        <button type="submit" class="btn-primary w-full text-base">
+          💰 บันทึกรายรับ
         </button>
       </form>
     </div>

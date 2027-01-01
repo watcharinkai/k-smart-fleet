@@ -1779,3 +1779,52 @@ body[data-theme="triton"] .pulse-dot {
 .pwa-install-close:active {
   transform: scale(0.94);
 }
+
+/* v2.2.0 Quick Log Segmented Tabs (ค่าใช้จ่าย | รายรับ) & Financial Summary */
+.ql-segmented-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.ql-seg-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.ql-seg-btn.active {
+  background: var(--fab-gradient);
+  color: #06101f;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.32);
+}
+
+.ql-seg-btn[data-ql-entry-tab="income"].active {
+  background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+  color: #06101f;
+}
+
+.fin-month-input {
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 40px !important;
+  height: 40px !important;
+  padding: 0 10px !important;
+  font-size: 12px !important;
+}

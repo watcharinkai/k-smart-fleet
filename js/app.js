@@ -3130,9 +3130,375 @@
   }
 
   // =========================================================================
-  // 8. TAB 3: + จดไว (QUICK LOG MODAL WITH AUTO-KWH, GPS & V2L)
+  // 8. TAB 3: + จดไว (QUICK LOG MODAL WITH EXPENSE/INCOME TABS, AUTO-KWH, GPS, V2L & OCR)
   // =========================================================================
-  function openQuickLogModal() {
+  const INCOME_STORAGE_PREFIX = 'app_logs_income_';
+  const INCOME_CATEGORIES = ['ค่าวิทยากร', 'ค่าพาหนะ', 'ค่าขนส่ง', 'อื่นๆ'];
+  let currentFinancialMonth = '';
+
+  function getTodayLocalDateStr() {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+
+  function getCurrentLocalYearMonth() {
+    return getTodayLocalDateStr().slice(0, 7);
+  }
+
+  function getIncomeStorageKey(carId) {
+    return `${INCOME_STORAGE_PREFIX}${carId}`;
+  }
+
+  function normalizeIncomeRecord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const amount = Number(raw.amount);
+    if (!Number.isFinite(amount) || amount <= 0) return null;
+    const dateStr = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(raw.date)
+      ? raw.date.slice(0, 10)
+      : getTodayLocalDateStr();
+    const category = INCOME_CATEGORIES.includes(raw.category) ? raw.category : 'อื่นๆ';
+    return {
+      id: String(raw.id || `inc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+      date: dateStr,
+      type: 'income',
+      amount: Math.round(amount * 100) / 100,
+      category,
+      description: String(raw.description || '').trim(),
+      ocr_image_ref: raw.ocr_image_ref ? String(raw.ocr_image_ref) : null
+    };
+  }
+
+  function loadIncomeLogs(carId) {
+    if (!carId) return [];
+    try {
+      const raw = window.localStorage.getItem(getIncomeStorageKey(carId));
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map(normalizeIncomeRecord).filter(Boolean);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveIncomeLogs(carId, list) {
+    if (!carId) return;
+    try {
+      const clean = (Array.isArray(list) ? list : []).map(normalizeIncomeRecord).filter(Boolean);
+      window.localStorage.setItem(getIncomeStorageKey(carId), JSON.stringify(clean));
+    } catch (err) {
+      console.warn('Income LocalStorage write warning:', err);
+      showToast('พื้นที่จัดเก็บเบราว์เซอร์จำกัด — แนะนำกดส่งออกไฟล์สำรอง JSON ไว้ครับ', 'warning');
+    }
+  }
+
+  function addIncomeLog(carId, entry) {
+    const clean = normalizeIncomeRecord(entry);
+    if (!carId || !clean) return null;
+    const list = loadIncomeLogs(carId);
+    list.unshift(clean);
+    saveIncomeLogs(carId, list);
+    return clean;
+  }
+
+  function deleteIncomeLog(carId, incomeId) {
+    if (!carId || !incomeId) return;
+    const list = loadIncomeLogs(carId).filter((item) => item.id !== incomeId);
+    saveIncomeLogs(carId, list);
+  }
+
+  function collectAllIncomeLogsForExport() {
+    const bundle = {};
+    const carIds = new Set((state?.vehicles || []).map((v) => v.id).filter(Boolean));
+    try {
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const key = window.localStorage.key(i);
+        if (key && key.startsWith(INCOME_STORAGE_PREFIX)) {
+          carIds.add(key.slice(INCOME_STORAGE_PREFIX.length));
+        }
+      }
+    } catch (_) {}
+    carIds.forEach((carId) => {
+      bundle[getIncomeStorageKey(carId)] = loadIncomeLogs(carId);
+    });
+    return bundle;
+  }
+
+  function computeMonthlyFinancialSummary(carId, yearMonth) {
+    const ym = /^\d{4}-\d{2}$/.test(yearMonth || '') ? yearMonth : getCurrentLocalYearMonth();
+    const expenseLogs = (state?.logs || []).filter(
+      (l) => l && l.vehicleId === carId && typeof l.date === 'string' && l.date.slice(0, 7) === ym
+    );
+    const totalExpense = expenseLogs.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
+    const incomeLogs = loadIncomeLogs(carId).filter((inc) => inc.date.slice(0, 7) === ym);
+    const totalIncome = incomeLogs.reduce((sum, inc) => sum + (Number(inc.amount) || 0), 0);
+    const netReturn = Math.round((totalIncome - totalExpense) * 100) / 100;
+    return {
+      month: ym,
+      totalExpense: Math.round(totalExpense * 100) / 100,
+      totalIncome: Math.round(totalIncome * 100) / 100,
+      netReturn,
+      incomeEntries: incomeLogs.sort((a, b) => b.date.localeCompare(a.date))
+    };
+  }
+
+  function setQuickLogEntryTab(tab = 'expense') {
+    const isIncome = tab === 'income';
+    const expForm = document.getElementById('form-quicklog');
+    const incForm = document.getElementById('form-quicklog-income');
+    const expBtn = document.getElementById('btn-ql-tab-expense');
+    const incBtn = document.getElementById('btn-ql-tab-income');
+
+    expForm?.classList.toggle('hidden', isIncome);
+    incForm?.classList.toggle('hidden', !isIncome);
+    if (expBtn) {
+      expBtn.classList.toggle('active', !isIncome);
+      expBtn.setAttribute('aria-selected', String(!isIncome));
+    }
+    if (incBtn) {
+      incBtn.classList.toggle('active', isIncome);
+      incBtn.setAttribute('aria-selected', String(isIncome));
+    }
+  }
+
+  function resetIncomeOcrStatusUi() {
+    const box = document.getElementById('inc-ocr-status');
+    const preview = document.getElementById('inc-ocr-preview');
+    const spinner = document.getElementById('inc-ocr-spinner');
+    const msg = document.getElementById('inc-ocr-message');
+    const detail = document.getElementById('inc-ocr-detail');
+    if (box) box.classList.add('hidden');
+    if (preview) {
+      preview.src = '';
+      preview.classList.add('hidden');
+    }
+    if (spinner) spinner.classList.remove('hidden');
+    if (msg) {
+      msg.className = 'text-xs font-bold text-emerald-300 leading-snug';
+      msg.textContent = 'กำลังอ่านยอดเงินและวันที่จากสลิป...';
+    }
+    if (detail) detail.textContent = '';
+    document.querySelectorAll('#form-quicklog-income .ocr-autofilled').forEach((el) => {
+      el.classList.remove('ocr-autofilled');
+    });
+  }
+
+  function resetIncomeForm() {
+    const dateEl = document.getElementById('inc-date');
+    const amountEl = document.getElementById('inc-amount');
+    const catEl = document.getElementById('inc-category');
+    const descEl = document.getElementById('inc-description');
+    const refEl = document.getElementById('inc-ocr-image-ref');
+    if (dateEl) dateEl.value = getTodayLocalDateStr();
+    if (amountEl) amountEl.value = '';
+    if (catEl) catEl.value = 'ค่าวิทยากร';
+    if (descEl) descEl.value = '';
+    if (refEl) refEl.value = '';
+    resetIncomeOcrStatusUi();
+  }
+
+  function parseIncomeSlipOcrText(rawText) {
+    const text = normalizeThaiDigits(rawText || '').replace(/\r/g, '\n');
+    const result = { amount: null, dateStr: null };
+
+    // 1. Parse transfer / receipt amount in THB
+    const amountPatterns = [
+      /(?:จำนวนเงิน|ยอดโอน|ยอดเงิน|จำนวน|amount|total|net\s*amount)[^\d\n]{0,14}(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})|\d+(?:\.\d{1,2})?)/i,
+      /(?:฿|THB)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?)/i,
+      /(\d{1,3}(?:,\d{3})*(?:\.\d{2}))\s*(?:บาท|บ\.|THB|฿)/i,
+      /(\d+(?:\.\d{1,2})?)\s*(?:บาท|THB)/i
+    ];
+    for (const re of amountPatterns) {
+      const m = text.match(re);
+      if (m) {
+        const val = parseNumericToken(m[1]);
+        if (val !== null && val > 0 && val <= 10000000) {
+          result.amount = val;
+          break;
+        }
+      }
+    }
+
+    // 2. Parse date (Thai short/full month names, DD/MM/YYYY, or YYYY-MM-DD, supporting Buddhist Era)
+    const thaiMonths = {
+      'ม.ค.': 1, 'มกราคม': 1,
+      'ก.พ.': 2, 'กุมภาพันธ์': 2,
+      'มี.ค.': 3, 'มีนาคม': 3,
+      'เม.ย.': 4, 'เมษายน': 4,
+      'พ.ค.': 5, 'พฤษภาคม': 5,
+      'มิ.ย.': 6, 'มิถุนายน': 6,
+      'ก.ค.': 7, 'กรกฎาคม': 7,
+      'ส.ค.': 8, 'สิงหาคม': 8,
+      'ก.ย.': 9, 'กันยายน': 9,
+      'ต.ค.': 10, 'ตุลาคม': 10,
+      'พ.ย.': 11, 'พฤศจิกายน': 11,
+      'ธ.ค.': 12, 'ธันวาคม': 12,
+      jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+      jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12
+    };
+
+    const normalizeYear = (rawYr) => {
+      let yr = parseInt(rawYr, 10);
+      if (!Number.isFinite(yr)) return null;
+      if (yr < 100) {
+        // Thai 2-digit BE year (e.g. 68, 69, 70 => 2568..2570 => 2025..2027) vs AD (25..35)
+        yr = yr >= 60 ? 2500 + yr - 543 : 2000 + yr;
+      } else if (yr > 2400) {
+        yr -= 543;
+      }
+      return yr >= 2020 && yr <= 2035 ? yr : null;
+    };
+
+    const thDateRe = /(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\.?\s*(\d{2,4})/i;
+    const mThai = text.match(thDateRe);
+    if (mThai) {
+      const dy = parseInt(mThai[1], 10);
+      const moKey = mThai[2].toLowerCase();
+      const mo = thaiMonths[mThai[2]] || thaiMonths[moKey] || thaiMonths[moKey.replace(/\.$/, '')];
+      const yr = normalizeYear(mThai[3]);
+      if (yr && mo && dy >= 1 && dy <= 31) {
+        result.dateStr = `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+      }
+    }
+
+    if (!result.dateStr) {
+      const fallback = parseOcrReceiptText(text, true);
+      if (fallback.dateIso) {
+        result.dateStr = fallback.dateIso.slice(0, 10);
+      }
+    }
+
+    return result;
+  }
+
+  async function handleIncomeReceiptPhotoSelected(file) {
+    if (!file) return;
+    const box = document.getElementById('inc-ocr-status');
+    const preview = document.getElementById('inc-ocr-preview');
+    const spinner = document.getElementById('inc-ocr-spinner');
+    const msg = document.getElementById('inc-ocr-message');
+    const detail = document.getElementById('inc-ocr-detail');
+    const scanBtn = document.getElementById('btn-inc-scan-receipt');
+    const refEl = document.getElementById('inc-ocr-image-ref');
+
+    resetIncomeOcrStatusUi();
+    if (box) box.classList.remove('hidden');
+    if (scanBtn) scanBtn.disabled = true;
+
+    try {
+      const { canvas, previewDataUrl } = await preprocessImageForOcr(file);
+      if (preview && previewDataUrl) {
+        preview.src = previewDataUrl;
+        preview.classList.remove('hidden');
+      }
+      if (refEl) {
+        // Store compact reference tag (filename + timestamp) so LocalStorage never bloats
+        refEl.value = `ocr:${file.name || 'slip.jpg'}@${Date.now()}`;
+      }
+      if (detail) detail.textContent = 'กำลังวิเคราะห์ยอดเงินและวันที่จากสลิป...';
+
+      const TesseractLib = await ensureTesseractLoaded();
+      const logger = (m) => {
+        if (!detail) return;
+        if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+          detail.textContent = `กำลังอ่านสลิป ${Math.round(m.progress * 100)}%`;
+        }
+      };
+
+      let ocrOutput;
+      try {
+        ocrOutput = await TesseractLib.recognize(canvas, 'tha+eng', { logger });
+      } catch (_) {
+        ocrOutput = await TesseractLib.recognize(canvas, 'eng', { logger });
+      }
+
+      const rawText = ocrOutput?.data?.text || '';
+      const parsed = parseIncomeSlipOcrText(rawText);
+      const tags = [];
+
+      if (parsed.amount !== null) {
+        const el = document.getElementById('inc-amount');
+        if (el) {
+          el.value = parsed.amount.toFixed(2);
+          highlightOcrField(el);
+        }
+        tags.push(`฿${parsed.amount.toFixed(2)}`);
+      }
+      if (parsed.dateStr) {
+        const el = document.getElementById('inc-date');
+        if (el) {
+          el.value = parsed.dateStr;
+          highlightOcrField(el);
+        }
+        tags.push(parsed.dateStr);
+      }
+
+      if (spinner) spinner.classList.add('hidden');
+      if (tags.length > 0) {
+        if (navigator.vibrate) navigator.vibrate([40, 30, 60]);
+        if (msg) {
+          msg.className = 'text-xs font-bold text-emerald-300 leading-snug';
+          msg.textContent = '✅ อ่านสลิปสำเร็จ! ตรวจสอบความถูกต้องก่อนบันทึก';
+        }
+        if (detail) detail.textContent = `พบข้อมูล: ${tags.join(' • ')}`;
+        showToast('อ่านยอดเงินจากสลิปสำเร็จ! ตรวจสอบก่อนกดบันทึกครับ', 'success');
+      } else {
+        if (msg) {
+          msg.className = 'text-xs font-bold text-amber-300 leading-snug';
+          msg.textContent = '⚠️ ยังไม่พบยอดเงินชัดเจนจากภาพ';
+        }
+        if (detail) detail.textContent = 'สามารถกรอกจำนวนเงินและวันที่ด้านล่างได้ทันทีครับ';
+      }
+    } catch (err) {
+      if (spinner) spinner.classList.add('hidden');
+      if (msg) {
+        msg.className = 'text-xs font-bold text-amber-300 leading-snug';
+        msg.textContent = '⚠️ โหมดสแกน OCR ไม่พร้อมใช้งานชั่วคราว';
+      }
+      if (detail) detail.textContent = `${err?.message || 'ไม่สามารถอ่านภาพได้'} — กรอกข้อมูลด้วยตนเองได้เลยครับ`;
+    } finally {
+      if (scanBtn) scanBtn.disabled = false;
+    }
+  }
+
+  function handleQuickLogIncomeSubmit(e) {
+    e.preventDefault();
+    const vehicle = getActiveVehicle();
+    if (!vehicle) return;
+
+    const dateVal = document.getElementById('inc-date')?.value || getTodayLocalDateStr();
+    const amountVal = parseFloat(document.getElementById('inc-amount')?.value);
+    const categoryVal = document.getElementById('inc-category')?.value || 'อื่นๆ';
+    const descriptionVal = document.getElementById('inc-description')?.value.trim() || '';
+    const ocrRefVal = document.getElementById('inc-ocr-image-ref')?.value.trim() || null;
+
+    if (!Number.isFinite(amountVal) || amountVal <= 0) {
+      showToast('กรุณากรอกจำนวนเงิน (บาท) ให้ถูกต้องครับ', 'error');
+      return;
+    }
+
+    const saved = addIncomeLog(vehicle.id, {
+      date: dateVal,
+      type: 'income',
+      amount: amountVal,
+      category: categoryVal,
+      description: descriptionVal,
+      ocr_image_ref: ocrRefVal
+    });
+
+    if (!saved) {
+      showToast('ไม่สามารถบันทึกรายรับได้ กรุณาตรวจสอบข้อมูล', 'error');
+      return;
+    }
+
+    // Sync monthly summary picker to the logged income's month so user sees it immediately
+    currentFinancialMonth = saved.date.slice(0, 7);
+    closeModal('modal-quicklog');
+    renderAll();
+    showToast(`💰 บันทึกรายรับ ${saved.category} +฿${formatNum(saved.amount, 2)} เรียบร้อยแล้ว!`, 'success');
+  }
+
+  function openQuickLogModal(defaultTab = 'expense') {
     const vehicle = getActiveVehicle();
     if (!vehicle) {
       openModal('modal-onboarding');
@@ -3181,8 +3547,11 @@
     document.getElementById('ql-ismissed').checked = false;
     document.getElementById('ql-note').value = '';
 
-    // Reset v1.5.0 OCR status banner & auto-fill highlights
+    // Reset OCR banners & v2.2.0 Income form
     resetOcrStatusUi();
+    resetIncomeForm();
+    setQuickLogEntryTab(defaultTab === 'income' ? 'income' : 'expense');
+
     const modalSheet = document.querySelector('#modal-quicklog .modal-sheet');
     if (modalSheet) modalSheet.scrollTop = 0;
 
@@ -4206,6 +4575,72 @@
     if (target) target.classList.remove('hidden');
   }
 
+  function renderMonthlyFinancialSummary(vehicle) {
+    if (!vehicle) return;
+    const monthInput = document.getElementById('financial-month-picker');
+    if (!currentFinancialMonth) currentFinancialMonth = getCurrentLocalYearMonth();
+    if (monthInput && monthInput.value !== currentFinancialMonth) {
+      monthInput.value = currentFinancialMonth;
+    }
+
+    const summary = computeMonthlyFinancialSummary(vehicle.id, currentFinancialMonth);
+    const expEl = document.getElementById('fin-total-expense');
+    const incEl = document.getElementById('fin-total-income');
+    const netEl = document.getElementById('fin-net-return');
+    const netCard = document.getElementById('fin-net-card');
+    const listEl = document.getElementById('fin-income-list');
+
+    if (expEl) expEl.textContent = `฿${formatNum(summary.totalExpense, 2)}`;
+    if (incEl) incEl.textContent = `฿${formatNum(summary.totalIncome, 2)}`;
+    if (netEl) {
+      const sign = summary.netReturn > 0 ? '+' : summary.netReturn < 0 ? '-' : '';
+      netEl.textContent = `${sign}฿${formatNum(Math.abs(summary.netReturn), 2)}`;
+      netEl.classList.remove('text-emerald-400', 'text-rose-400', 'text-slate-200');
+      netEl.classList.add(summary.netReturn < 0 ? 'text-rose-400' : 'text-emerald-400');
+    }
+    if (netCard) {
+      netCard.classList.toggle('border-rose-400/50', summary.netReturn < 0);
+      netCard.classList.toggle('border-emerald-400/40', summary.netReturn >= 0);
+    }
+
+    if (!listEl) return;
+    if (summary.incomeEntries.length === 0) {
+      listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-2">ยังไม่มีรายการรายรับในเดือนนี้ — กด "+ รายรับ" หรือ "+ จดไว" เพื่อบันทึก</div>`;
+      return;
+    }
+
+    listEl.innerHTML = summary.incomeEntries
+      .slice(0, 8)
+      .map(
+        (inc) => `
+          <div class="cockpit-subcard p-2.5 flex items-center justify-between gap-2 border-emerald-500/20">
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">${escapeHtml(inc.category)}</span>
+                <span class="text-[11px] text-slate-400 tabular-nums">${escapeHtml(inc.date)}</span>
+                ${inc.ocr_image_ref ? '<span class="text-[10px] text-sky-300">📷 OCR</span>' : ''}
+              </div>
+              ${inc.description ? `<div class="text-xs text-slate-200 truncate">${escapeHtml(inc.description)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-sm font-extrabold text-emerald-400 tabular-nums">+฿${formatNum(inc.amount, 2)}</span>
+              <button type="button" class="btn-secondary text-xs px-2 min-h-[38px] text-rose-300" data-delete-income="${escapeHtml(inc.id)}" aria-label="ลบรายรับนี้">🗑️</button>
+            </div>
+          </div>
+        `
+      )
+      .join('');
+
+    listEl.querySelectorAll('[data-delete-income]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!window.confirm('ต้องการลบรายการรายรับนี้ใช่หรือไม่?')) return;
+        deleteIncomeLog(vehicle.id, btn.dataset.deleteIncome);
+        renderMonthlyFinancialSummary(vehicle);
+        showToast('ลบรายการรายรับเรียบร้อยแล้ว', 'info');
+      });
+    });
+  }
+
   function renderGarageTab() {
     const vehicle = getActiveVehicle();
     if (!vehicle) return;
@@ -4214,6 +4649,7 @@
       labelEl.textContent = `กำลังดูข้อมูล: ${vehicle.name} (${vehicle.plate}) • ${vehicle.fullModel}`;
     }
 
+    renderMonthlyFinancialSummary(vehicle);
     renderDay1Checklist();
     renderBatteryTracker(vehicle);
     renderDigitalGlovebox(vehicle);
@@ -4528,11 +4964,12 @@
   function buildBackupPayload() {
     return {
       ...state,
-      schemaVersion: '2.0.0',
+      schemaVersion: '2.2.0',
       exportedAt: new Date().toISOString(),
       k_custom_stations: loadCustomStations(),
       k_custom_cameras: loadCustomCameras(),
-      k_preset_rates: loadPresetRates()
+      k_preset_rates: loadPresetRates(),
+      ...collectAllIncomeLogsForExport()
     };
   }
 
@@ -4544,8 +4981,20 @@
       k_custom_stations: importedCustomStations,
       k_custom_cameras: importedCustomCameras,
       k_preset_rates: importedPresetRates,
-      ...coreState
+      ...rest
     } = parsed;
+
+    // v2.2.0 Restore all app_logs_income_{carId} collections cleanly into LocalStorage
+    const coreState = {};
+    Object.keys(rest).forEach((key) => {
+      if (key.startsWith(INCOME_STORAGE_PREFIX) && Array.isArray(rest[key])) {
+        const carId = key.slice(INCOME_STORAGE_PREFIX.length);
+        saveIncomeLogs(carId, rest[key]);
+      } else {
+        coreState[key] = rest[key];
+      }
+    });
+
     state = sanitizeLegacyState(coreState);
     if (Array.isArray(importedCustomStations)) {
       saveCustomStations(importedCustomStations);
@@ -5194,9 +5643,36 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // Quick Log Openers
-    document.getElementById('btn-open-quicklog')?.addEventListener('click', openQuickLogModal);
-    document.getElementById('btn-home-quicklog')?.addEventListener('click', openQuickLogModal);
+    // Quick Log Openers & v2.2.0 Expense/Income Segmented Tabs
+    document.getElementById('btn-open-quicklog')?.addEventListener('click', () => openQuickLogModal('expense'));
+    document.getElementById('btn-home-quicklog')?.addEventListener('click', () => openQuickLogModal('expense'));
+    document.getElementById('btn-garage-add-income')?.addEventListener('click', () => openQuickLogModal('income'));
+    document.querySelectorAll('#ql-entry-type-tabs [data-ql-entry-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => setQuickLogEntryTab(btn.dataset.qlEntryTab));
+    });
+    document.getElementById('form-quicklog-income')?.addEventListener('submit', handleQuickLogIncomeSubmit);
+    document.getElementById('btn-inc-scan-receipt')?.addEventListener('click', () => {
+      document.getElementById('input-inc-camera')?.click();
+    });
+    document.getElementById('btn-inc-scan-gallery')?.addEventListener('click', () => {
+      document.getElementById('input-inc-gallery')?.click();
+    });
+    document.getElementById('input-inc-camera')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleIncomeReceiptPhotoSelected(file);
+      e.target.value = '';
+    });
+    document.getElementById('input-inc-gallery')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleIncomeReceiptPhotoSelected(file);
+      e.target.value = '';
+    });
+    document.getElementById('financial-month-picker')?.addEventListener('change', (e) => {
+      if (e.target.value) {
+        currentFinancialMonth = e.target.value;
+        renderMonthlyFinancialSummary(getActiveVehicle());
+      }
+    });
 
     // Quick Log v1.5.0 AI Photo OCR Triggers (Camera & Gallery)
     document.getElementById('btn-scan-receipt')?.addEventListener('click', () => {
@@ -6764,6 +7240,18 @@
     isInAppBrowser,
     syncInAppBrowserWarning,
     syncPwaInstallBanner
+  };
+
+  window.SmartFleetIncome = {
+    INCOME_STORAGE_PREFIX,
+    INCOME_CATEGORIES,
+    getIncomeStorageKey,
+    loadIncomeLogs,
+    saveIncomeLogs,
+    addIncomeLog,
+    deleteIncomeLog,
+    parseIncomeSlipOcrText,
+    computeMonthlyFinancialSummary
   };
 
   function registerServiceWorker() {

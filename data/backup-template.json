@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.1.0",
+  "schemaVersion": "2.3.1",
   "appTitle": "K Smart Fleet Hub",
   "owner": "ครูไก่",
   "activeVehicleId": "nevo-q05-ultra",
@@ -225,25 +225,6 @@
     }
   ],
   "trips": [
-    {
-      "id": "trip-cbt-6region",
-      "name": "CBT 6-Region 5,000 km Tour",
-      "subtitle": "ภารกิจสำรวจท่องเที่ยวโดยชุมชน 6 ภูมิภาค",
-      "vehicleId": "nevo-q05-ultra",
-      "targetKm": 5000,
-      "completedKm": 0,
-      "reimbursementRate": 4.0,
-      "status": "planned",
-      "regions": [
-        { "name": "ภาคใต้ตอนบน (ชุมพร–ประจวบฯ)", "targetKm": 850, "doneKm": 0 },
-        { "name": "ภาคกลาง & ตะวันตก", "targetKm": 750, "doneKm": 0 },
-        { "name": "ภาคตะวันออก", "targetKm": 650, "doneKm": 0 },
-        { "name": "ภาคตะวันออกเฉียงเหนือ", "targetKm": 1100, "doneKm": 0 },
-        { "name": "ภาคเหนือ", "targetKm": 1050, "doneKm": 0 },
-        { "name": "ภาคใต้ตอนล่าง (สุราษฎร์ฯ–นครฯ)", "targetKm": 600, "doneKm": 0 }
-      ],
-      "note": "วางแผนสลับใช้ เจ้าสีหมอก เพื่อประหยัดค่าน้ำมันและลด CO2 พร้อมคุมระยะทางให้อยู่ในสิทธิ์รับประกันแบตเตอรี่"
-    },
     {
       "id": "trip-chumphon-field",
       "name": "ภารกิจพื้นที่สูง & ลุยสวนชุมพร",

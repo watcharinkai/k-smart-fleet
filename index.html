@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" id="meta-theme-color" content="#0B132B" />
+  <meta name="app-version" content="v2.3.1" />
   <meta name="description" content="K Smart Fleet Hub — สมุดพกดูแลรถอัจฉริยะ Offline-First สำหรับรถไฟฟ้า EV และรถใช้น้ำมัน พร้อมแผนที่จุดชาร์จครบ 77 จังหวัดทั่วไทย" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -562,7 +563,10 @@
 
       <!-- Sub-panel 4: Full Database Export / Import -->
       <div id="garage-panel-backup" class="garage-subpanel hidden cockpit-card p-4 space-y-3">
-        <h3 class="text-sm font-extrabold">💾 สำรอง &amp; กู้คืน</h3>
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold">💾 สำรอง &amp; กู้คืน</h3>
+          <span id="app-version-badge" class="text-[11px] font-bold text-slate-400 tabular-nums">v2.3.1</span>
+        </div>
 
         <div class="grid grid-cols-2 gap-2.5">
           <button id="btn-export-json" type="button" class="btn-primary text-sm">

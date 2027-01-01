@@ -36,7 +36,7 @@
   const DEFAULT_VEHICLES = [];
 
   const OWNER_PRESET_SEED = {
-    schemaVersion: '1.1.0',
+    schemaVersion: '2.3.1',
     appTitle: 'K Smart Fleet Hub',
     owner: 'ครูไก่',
     activeVehicleId: 'nevo-q05-ultra',
@@ -253,25 +253,6 @@
     ],
     trips: [
       {
-        id: 'trip-cbt-6region',
-        name: 'CBT 6-Region 5,000 km Tour',
-        subtitle: 'ภารกิจสำรวจท่องเที่ยวโดยชุมชน 6 ภูมิภาค',
-        vehicleId: 'nevo-q05-ultra',
-        targetKm: 5000,
-        completedKm: 0,
-        reimbursementRate: 4.0,
-        status: 'planned',
-        regions: [
-          { name: 'ภาคใต้ตอนบน (ชุมพร–ประจวบฯ)', targetKm: 850, doneKm: 0 },
-          { name: 'ภาคกลาง & ตะวันตก', targetKm: 750, doneKm: 0 },
-          { name: 'ภาคตะวันออก', targetKm: 650, doneKm: 0 },
-          { name: 'ภาคตะวันออกเฉียงเหนือ', targetKm: 1100, doneKm: 0 },
-          { name: 'ภาคเหนือ', targetKm: 1050, doneKm: 0 },
-          { name: 'ภาคใต้ตอนล่าง (สุราษฎร์ฯ–นครฯ)', targetKm: 600, doneKm: 0 }
-        ],
-        note: 'วางแผนสลับใช้ เจ้าสีหมอก เพื่อประหยัดค่าน้ำมันและลด CO2 พร้อมคุมระยะทางให้อยู่ในสิทธิ์รับประกันแบตเตอรี่'
-      },
-      {
         id: 'trip-chumphon-field',
         name: 'ภารกิจพื้นที่สูง & ลุยสวนชุมพร',
         subtitle: 'เส้นทางลูกรัง–ขึ้นเขาใช้เจ้านิล 4WD',
@@ -375,9 +356,29 @@
     }
   }
 
+  // v2.3.1 Hard Delete Filter for Deprecated Tour Trip (never archived or left in LocalStorage)
+  function isPurgedDeprecatedTrip(trip) {
+    if (!trip || typeof trip !== 'object') return false;
+    const name = String(trip.name || '').trim();
+    return /^CBT\s*6-Region\s*5,000\s*km\s*Tour$/i.test(name) || trip.id === 'trip-cbt-6region';
+  }
+
+  function purgeDeprecatedTripsInPlace(data) {
+    if (!data || !Array.isArray(data.trips)) return false;
+    const before = data.trips.length;
+    data.trips = data.trips.filter((t) => !isPurgedDeprecatedTrip(t));
+    if (Array.isArray(data.logs)) {
+      data.logs.forEach((l) => {
+        if (l && l.tripId === 'trip-cbt-6region') l.tripId = null;
+      });
+    }
+    return data.trips.length !== before;
+  }
+
   function sanitizeLegacyState(data) {
     if (!data || !Array.isArray(data.vehicles)) return data;
     data.appTitle = 'K Smart Fleet Hub';
+    data.schemaVersion = '2.3.1';
     data.vehicles.forEach((v) => {
       if (v.id === 'nevo-q05-ultra' && v.name === 'Nevo Q05 Ultra') v.name = 'เจ้าสีหมอก';
       if (v.id === 'nevo-q05-ultra' && v.nickname) v.nickname = '';
@@ -392,6 +393,7 @@
         }
       });
     }
+    purgeDeprecatedTripsInPlace(data);
     return data;
   }
 
@@ -401,7 +403,7 @@
 
   function createEmptyCommunityState() {
     return {
-      schemaVersion: '1.9.3',
+      schemaVersion: '2.3.1',
       appTitle: 'K Smart Fleet Hub',
       owner: 'เจ้าของรถ',
       activeVehicleId: null,
@@ -456,8 +458,12 @@
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0) {
             if (hasGenuineSavedUserData(parsed)) {
+              const hadDeprecatedTrip = Array.isArray(parsed.trips) && parsed.trips.some(isPurgedDeprecatedTrip);
+              const needsSchemaBump = parsed.schemaVersion !== '2.3.1';
               state = sanitizeLegacyState(parsed);
-              if (k !== STORAGE_KEY) saveState();
+              if (k !== STORAGE_KEY || hadDeprecatedTrip || needsSchemaBump) {
+                saveState();
+              }
               isFirstRunNeedsOnboarding = false;
               return;
             }
@@ -4553,6 +4559,7 @@
 
   function renderArchivedTripsModal() {
     const listEl = document.getElementById('archived-trips-list');
+    if (purgeDeprecatedTripsInPlace(state)) saveState();
     updateArchivedTripsBadge();
     if (!listEl) return;
 
@@ -4618,6 +4625,7 @@
 
   function renderTripCampaigns() {
     const container = document.getElementById('trips-campaign-list');
+    if (purgeDeprecatedTripsInPlace(state)) saveState();
     updateArchivedTripsBadge();
     if (!container) return;
 
@@ -4630,8 +4638,10 @@
     container.innerHTML = activeTrips
       .map((trip) => {
         const veh = state.vehicles.find((v) => v.id === trip.vehicleId);
-        const pct = trip.targetKm > 0 ? Math.min(100, (trip.completedKm / trip.targetKm) * 100) : 0;
-        const tripCo2 = veh?.type === 'EV' ? Analytics.computeCO2Offset(trip.completedKm) : null;
+        const completedKm = Number(trip.completedKm) || 0;
+        const targetKm = Number(trip.targetKm) || 0;
+        const pct = targetKm > 0 ? Math.min(100, (completedKm / targetKm) * 100) : 0;
+        const tripCo2 = veh?.type === 'EV' ? Analytics.computeCO2Offset(completedKm) : null;
         const regionsHtml = (trip.regions || []).length
           ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
               ${trip.regions
@@ -4672,7 +4682,7 @@
                 ${trip.subtitle ? `<p class="text-xs text-slate-400">${escapeHtml(trip.subtitle)}</p>` : ''}
               </div>
               <div class="text-right tabular-nums">
-                <div class="text-sm font-extrabold theme-text-primary">${formatNum(trip.completedKm)} / ${formatNum(trip.targetKm)} กม.</div>
+                <div class="text-sm font-extrabold theme-text-primary">${formatNum(completedKm)} / ${formatNum(targetKm)} กม.</div>
                 <div class="text-[11px] text-slate-400">${pct.toFixed(1)}% สำเร็จ${tripCo2 ? ` • ลด ${tripCo2.kgCO2e.toFixed(1)} kgCO₂e` : ''}</div>
               </div>
             </div>
@@ -5161,9 +5171,10 @@
   }
 
   function buildBackupPayload() {
+    purgeDeprecatedTripsInPlace(state);
     return {
       ...state,
-      schemaVersion: '2.3.0',
+      schemaVersion: '2.3.1',
       exportedAt: new Date().toISOString(),
       k_custom_stations: loadCustomStations(),
       k_custom_cameras: loadCustomCameras(),

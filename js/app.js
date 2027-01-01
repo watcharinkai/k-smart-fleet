@@ -2504,6 +2504,7 @@
     lastFilteredRadarPoints = points;
     const countBadge = document.getElementById('radar-count-badge');
     if (countBadge) countBadge.textContent = `${points.length.toLocaleString('th-TH')} จุด`;
+    updateMapControlsActivePill();
 
     // Update Leaflet Markers (v2.1.1 360° Orbital Highway Pointers + 4-Tier Tactical EV Pins + Bulk Chunked Add)
     if (leafletMap && markersLayer && typeof window.L !== 'undefined') {
@@ -3134,6 +3135,7 @@
   // =========================================================================
   const INCOME_STORAGE_PREFIX = 'app_logs_income_';
   const INCOME_CATEGORIES = ['ค่าวิทยากร', 'ค่าพาหนะ', 'ค่าขนส่ง', 'อื่นๆ'];
+  const incomeLogsCache = new Map();
   let currentFinancialMonth = '';
 
   function getTodayLocalDateStr() {
@@ -3168,27 +3170,46 @@
     };
   }
 
+  function deduplicateIncomeRecords(list) {
+    const map = new Map();
+    for (const raw of Array.isArray(list) ? list : []) {
+      const clean = normalizeIncomeRecord(raw);
+      if (clean) map.set(clean.id, clean);
+    }
+    return Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date));
+  }
+
   function loadIncomeLogs(carId) {
     if (!carId) return [];
+    if (incomeLogsCache.has(carId)) {
+      return incomeLogsCache.get(carId).map((x) => ({ ...x }));
+    }
     try {
       const raw = window.localStorage.getItem(getIncomeStorageKey(carId));
-      if (!raw) return [];
+      if (!raw) {
+        incomeLogsCache.set(carId, []);
+        return [];
+      }
       const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed.map(normalizeIncomeRecord).filter(Boolean);
+      const clean = deduplicateIncomeRecords(parsed);
+      incomeLogsCache.set(carId, clean);
+      return clean.map((x) => ({ ...x }));
     } catch (_) {
       return [];
     }
   }
 
   function saveIncomeLogs(carId, list) {
-    if (!carId) return;
+    if (!carId) return false;
+    const clean = deduplicateIncomeRecords(list);
     try {
-      const clean = (Array.isArray(list) ? list : []).map(normalizeIncomeRecord).filter(Boolean);
       window.localStorage.setItem(getIncomeStorageKey(carId), JSON.stringify(clean));
+      incomeLogsCache.set(carId, clean);
+      return true;
     } catch (err) {
       console.warn('Income LocalStorage write warning:', err);
       showToast('พื้นที่จัดเก็บเบราว์เซอร์จำกัด — แนะนำกดส่งออกไฟล์สำรอง JSON ไว้ครับ', 'warning');
+      return false;
     }
   }
 
@@ -3196,9 +3217,8 @@
     const clean = normalizeIncomeRecord(entry);
     if (!carId || !clean) return null;
     const list = loadIncomeLogs(carId);
-    list.unshift(clean);
-    saveIncomeLogs(carId, list);
-    return clean;
+    const next = deduplicateIncomeRecords([clean, ...list]);
+    return saveIncomeLogs(carId, next) ? clean : null;
   }
 
   function deleteIncomeLog(carId, incomeId) {
@@ -3396,23 +3416,12 @@
         refEl.value = `ocr:${file.name || 'slip.jpg'}@${Date.now()}`;
       }
       if (detail) detail.textContent = 'กำลังวิเคราะห์ยอดเงินและวันที่จากสลิป...';
+      await yieldFrame();
 
-      const TesseractLib = await ensureTesseractLoaded();
-      const logger = (m) => {
+      const rawText = await runOptimizedOcr(canvas, (pct, statusText) => {
         if (!detail) return;
-        if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-          detail.textContent = `กำลังอ่านสลิป ${Math.round(m.progress * 100)}%`;
-        }
-      };
-
-      let ocrOutput;
-      try {
-        ocrOutput = await TesseractLib.recognize(canvas, 'tha+eng', { logger });
-      } catch (_) {
-        ocrOutput = await TesseractLib.recognize(canvas, 'eng', { logger });
-      }
-
-      const rawText = ocrOutput?.data?.text || '';
+        detail.textContent = pct !== null ? `กำลังอ่านสลิป ${pct}%` : statusText;
+      });
       const parsed = parseIncomeSlipOcrText(rawText);
       const tags = [];
 
@@ -3904,37 +3913,125 @@
     });
   }
 
-  function preprocessImageForOcr(file) {
+  // v2.3.0 Non-Blocking Optimized OCR Pipeline (Off-Main-Thread Decode + Tiny Preview + Singleton Worker + Throttled Progress)
+  let sharedOcrWorkerPromise = null;
+  let sharedOcrWorkerLang = null;
+
+  function yieldFrame() {
     return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          try {
-            const maxDim = 1400;
-            let { width, height } = img;
-            if (width > maxDim || height > maxDim) {
-              const ratio = Math.min(maxDim / width, maxDim / height);
-              width = Math.round(width * ratio);
-              height = Math.round(height * ratio);
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.filter = 'contrast(1.18) brightness(1.04)';
-            ctx.drawImage(img, 0, 0, width, height);
-            resolve({ canvas, previewDataUrl: canvas.toDataURL('image/jpeg', 0.72) });
-          } catch (_) {
-            resolve({ canvas: file, previewDataUrl: String(reader.result || '') });
-          }
-        };
-        img.onerror = () => resolve({ canvas: file, previewDataUrl: '' });
-        img.src = String(reader.result || '');
-      };
-      reader.onerror = () => resolve({ canvas: file, previewDataUrl: '' });
-      reader.readAsDataURL(file);
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => setTimeout(resolve, 0));
+      } else {
+        setTimeout(resolve, 0);
+      }
     });
+  }
+
+  async function preprocessImageForOcr(file) {
+    const drawToCanvases = (source, srcW, srcH) => {
+      const maxDim = 1080;
+      let width = srcW;
+      let height = srcH;
+      if (width > maxDim || height > maxDim) {
+        const ratio = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d', { alpha: false });
+      ctx.drawImage(source, 0, 0, width, height);
+
+      // Tiny 120px thumbnail avoids main-thread lag from encoding a full-res base64 dataURL
+      const thumbMax = 120;
+      const tRatio = Math.min(1, thumbMax / Math.max(width, height));
+      const thumb = document.createElement('canvas');
+      thumb.width = Math.max(1, Math.round(width * tRatio));
+      thumb.height = Math.max(1, Math.round(height * tRatio));
+      thumb.getContext('2d')?.drawImage(canvas, 0, 0, thumb.width, thumb.height);
+      const previewDataUrl = thumb.toDataURL('image/jpeg', 0.65);
+      return { canvas, previewDataUrl };
+    };
+
+    // Prefer hardware-accelerated off-main-thread createImageBitmap when available
+    if (typeof window.createImageBitmap === 'function') {
+      try {
+        const bitmap = await window.createImageBitmap(file);
+        const out = drawToCanvases(bitmap, bitmap.width, bitmap.height);
+        if (typeof bitmap.close === 'function') bitmap.close();
+        return out;
+      } catch (_) {}
+    }
+
+    return new Promise((resolve) => {
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          resolve(drawToCanvases(img, img.naturalWidth || img.width, img.naturalHeight || img.height));
+        } catch (_) {
+          resolve({ canvas: file, previewDataUrl: '' });
+        } finally {
+          URL.revokeObjectURL(objUrl);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve({ canvas: file, previewDataUrl: '' });
+      };
+      img.src = objUrl;
+    });
+  }
+
+  async function runOptimizedOcr(canvasOrFile, onProgress) {
+    const TesseractLib = await ensureTesseractLoaded();
+    let lastEmitAt = 0;
+    const throttledLogger = (m) => {
+      const now = Date.now();
+      if (now - lastEmitAt < 150) return;
+      lastEmitAt = now;
+      if (typeof onProgress !== 'function') return;
+      if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+        onProgress(Math.round(m.progress * 100), '');
+      } else if (m.status && m.status.includes('loading')) {
+        onProgress(null, 'กำลังโหลดชุดข้อมูลภาษา OCR...');
+      }
+    };
+
+    // Reuse cached Tesseract v5 worker when createWorker is available to avoid repeated WASM cold-starts
+    if (typeof TesseractLib.createWorker === 'function') {
+      const ensureWorker = async (lang) => {
+        if (!sharedOcrWorkerPromise || sharedOcrWorkerLang !== lang) {
+          sharedOcrWorkerLang = lang;
+          sharedOcrWorkerPromise = TesseractLib.createWorker(lang, 1, { logger: throttledLogger }).catch((err) => {
+            sharedOcrWorkerPromise = null;
+            sharedOcrWorkerLang = null;
+            throw err;
+          });
+        }
+        return sharedOcrWorkerPromise;
+      };
+      try {
+        const worker = await ensureWorker('tha+eng');
+        const out = await worker.recognize(canvasOrFile);
+        return out?.data?.text || '';
+      } catch (_) {
+        sharedOcrWorkerPromise = null;
+        sharedOcrWorkerLang = null;
+        const worker = await ensureWorker('eng');
+        const out = await worker.recognize(canvasOrFile);
+        return out?.data?.text || '';
+      }
+    }
+
+    try {
+      const out = await TesseractLib.recognize(canvasOrFile, 'tha+eng', { logger: throttledLogger });
+      return out?.data?.text || '';
+    } catch (_) {
+      const out = await TesseractLib.recognize(canvasOrFile, 'eng', { logger: throttledLogger });
+      return out?.data?.text || '';
+    }
   }
 
   function normalizeThaiDigits(str) {
@@ -4139,26 +4236,12 @@
         preview.classList.remove('hidden');
       }
       if (detail) detail.textContent = 'กำลังเตรียมตัวอ่านภาษาไทยและตัวเลข...';
+      await yieldFrame();
 
-      const TesseractLib = await ensureTesseractLoaded();
-      const logger = (m) => {
+      const rawText = await runOptimizedOcr(canvas, (pct, statusText) => {
         if (!detail) return;
-        if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-          detail.textContent = `กำลังวิเคราะห์ภาพถ่าย ${Math.round(m.progress * 100)}%`;
-        } else if (m.status && m.status.includes('loading')) {
-          detail.textContent = 'กำลังโหลดชุดข้อมูลภาษา OCR (ครั้งแรกใช้เวลาสักครู่)...';
-        }
-      };
-
-      let ocrOutput;
-      try {
-        ocrOutput = await TesseractLib.recognize(canvas, 'tha+eng', { logger });
-      } catch (_) {
-        // Fallback cleanly to English/digits model if Thai traineddata cannot load
-        ocrOutput = await TesseractLib.recognize(canvas, 'eng', { logger });
-      }
-
-      const rawText = ocrOutput?.data?.text || '';
+        detail.textContent = pct !== null ? `กำลังวิเคราะห์ภาพถ่าย ${pct}%` : statusText;
+      });
       const parsed = parseOcrReceiptText(rawText, isEv);
       const filledTags = [];
 
@@ -4439,16 +4522,112 @@
     Analytics.renderTcoChart('tco-comparison-chart', state, dist || 5000);
   }
 
-  function renderTripCampaigns() {
-    const container = document.getElementById('trips-campaign-list');
-    if (!container) return;
+  function updateArchivedTripsBadge() {
+    const count = (state?.trips || []).filter((t) => t && t.archived === true).length;
+    const badge = document.getElementById('archived-trips-badge');
+    if (badge) badge.textContent = String(count);
+  }
 
-    if (state.trips.length === 0) {
-      container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">ยังไม่มีทริปในระบบ กด "+ สร้างทริปใหม่"</p>`;
+  function archiveTripById(tripId) {
+    const trip = state.trips.find((t) => t.id === tripId);
+    if (!trip) return;
+    trip.archived = true;
+    trip.archivedAt = new Date().toISOString();
+    saveState();
+    renderTripsTab();
+    updateArchivedTripsBadge();
+    showToast(`📦 เก็บทริป "${trip.name}" เข้าคลังถาวรแล้ว (ดูย้อนหลังได้ในแท็บข้อมูลรถ)`, 'info');
+  }
+
+  function unarchiveTripById(tripId) {
+    const trip = state.trips.find((t) => t.id === tripId);
+    if (!trip) return;
+    trip.archived = false;
+    delete trip.archivedAt;
+    saveState();
+    renderTripsTab();
+    renderArchivedTripsModal();
+    updateArchivedTripsBadge();
+    showToast(`↩️ กู้คืนทริป "${trip.name}" กลับสู่หน้าแผนทริปแล้ว`, 'success');
+  }
+
+  function renderArchivedTripsModal() {
+    const listEl = document.getElementById('archived-trips-list');
+    updateArchivedTripsBadge();
+    if (!listEl) return;
+
+    const archived = (state?.trips || []).filter((t) => t && t.archived === true);
+    if (archived.length === 0) {
+      listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีทริปที่เก็บเข้าคลังถาวร</p>`;
       return;
     }
 
-    container.innerHTML = state.trips
+    listEl.innerHTML = archived
+      .map((trip) => {
+        const veh = state.vehicles.find((v) => v.id === trip.vehicleId);
+        const wpCount = Array.isArray(trip.regions) ? trip.regions.length : 0;
+        return `
+          <div class="cockpit-subcard p-3.5 space-y-2.5 border-amber-400/25">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/35">📦 เก็บถาวร</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-slate-300">${veh ? escapeHtml(veh.name) : 'ไม่ระบุรถ'}</span>
+                  ${wpCount > 0 ? `<span class="text-[10px] text-slate-400">${wpCount} จุดแวะ</span>` : ''}
+                </div>
+                <h4 class="text-sm font-extrabold text-slate-100 mt-1">${escapeHtml(trip.name)}</h4>
+                ${trip.subtitle ? `<p class="text-xs text-slate-400">${escapeHtml(trip.subtitle)}</p>` : ''}
+              </div>
+              <div class="text-right tabular-nums shrink-0">
+                <div class="text-xs font-extrabold text-amber-300">${formatNum(trip.completedKm)} / ${formatNum(trip.targetKm)} กม.</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" class="btn-primary text-xs px-2" data-unarchive-trip="${escapeHtml(trip.id)}">↩️ กู้คืน</button>
+              <button type="button" class="btn-secondary text-xs px-2 border-sky-400/40 text-sky-200" data-duplicate-archived-trip="${escapeHtml(trip.id)}">📋 คัดลอก</button>
+              <button type="button" class="btn-danger text-xs px-2" data-delete-archived-trip="${escapeHtml(trip.id)}">🗑️ ลบ</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    listEl.querySelectorAll('[data-unarchive-trip]').forEach((btn) => {
+      btn.addEventListener('click', () => unarchiveTripById(btn.dataset.unarchiveTrip));
+    });
+    listEl.querySelectorAll('[data-duplicate-archived-trip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const found = state.trips.find((t) => t.id === btn.dataset.duplicateArchivedTrip);
+        if (found) {
+          closeModal('modal-archived-trips');
+          openAddTripModal(found);
+        }
+      });
+    });
+    listEl.querySelectorAll('[data-delete-archived-trip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!window.confirm('ต้องการลบทริปนี้ออกจากคลังถาวรใช่หรือไม่?')) return;
+        state.trips = state.trips.filter((t) => t.id !== btn.dataset.deleteArchivedTrip);
+        saveState();
+        renderArchivedTripsModal();
+        renderTripsTab();
+        showToast('ลบทริปออกจากคลังแล้ว', 'info');
+      });
+    });
+  }
+
+  function renderTripCampaigns() {
+    const container = document.getElementById('trips-campaign-list');
+    updateArchivedTripsBadge();
+    if (!container) return;
+
+    const activeTrips = (state.trips || []).filter((t) => t && t.archived !== true);
+    if (activeTrips.length === 0) {
+      container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">ยังไม่มีทริปที่กำลังใช้งาน กด "+ เพิ่มทริป" หรือดูทริปเก่าในคลังถาวร (แท็บข้อมูลรถ)</p>`;
+      return;
+    }
+
+    container.innerHTML = activeTrips
       .map((trip) => {
         const veh = state.vehicles.find((v) => v.id === trip.vehicleId);
         const pct = trip.targetKm > 0 ? Math.min(100, (trip.completedKm / trip.targetKm) * 100) : 0;
@@ -4467,7 +4646,7 @@
                       <div class="progress-track" style="height:6px;">
                         <div class="progress-fill" style="width:${rPct}%;background:var(--fab-gradient);"></div>
                       </div>
-                      <button type="button" class="btn-secondary w-full text-[11px] min-h-[48px]" data-add-region-km="${escapeHtml(trip.id)}::${idx}">
+                      <button type="button" class="btn-secondary w-full text-[11px] min-h-[44px]" data-add-region-km="${escapeHtml(trip.id)}::${idx}">
                         + บันทึกระยะทางช่วงนี้
                       </button>
                     </div>
@@ -4478,7 +4657,7 @@
           : '';
 
         return `
-          <div class="cockpit-subcard p-4 space-y-3">
+          <div class="cockpit-subcard p-4 space-y-3" data-trip-card="${escapeHtml(trip.id)}">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -4504,11 +4683,17 @@
 
             ${regionsHtml}
 
-            <div class="flex flex-wrap gap-2 pt-1">
-              <button type="button" class="btn-secondary text-xs flex-1" data-quick-add-trip-km="${escapeHtml(trip.id)}">
-                + เพิ่มระยะทริป (กม.)
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+              <button type="button" class="btn-secondary text-xs px-2.5" data-quick-add-trip-km="${escapeHtml(trip.id)}">
+                + เพิ่มระยะ
               </button>
-              <button type="button" class="btn-secondary text-xs px-3 text-red-300" data-delete-trip="${escapeHtml(trip.id)}">
+              <button type="button" class="btn-secondary text-xs px-2.5 border-sky-400/40 text-sky-200" data-duplicate-trip="${escapeHtml(trip.id)}">
+                📋 คัดลอกทริป
+              </button>
+              <button type="button" class="btn-secondary text-xs px-2.5 border-amber-400/40 text-amber-200" data-archive-trip="${escapeHtml(trip.id)}">
+                📦 เก็บเข้าคลัง
+              </button>
+              <button type="button" class="btn-secondary text-xs px-2.5 text-red-300" data-delete-trip="${escapeHtml(trip.id)}">
                 🗑️ ลบ
               </button>
             </div>
@@ -4548,6 +4733,19 @@
           renderTripsTab();
           showToast(`เพิ่มระยะทริป +${km} กม. แล้ว`);
         }
+      });
+    });
+
+    container.querySelectorAll('[data-duplicate-trip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const found = state.trips.find((t) => t.id === btn.dataset.duplicateTrip);
+        if (found) openAddTripModal(found);
+      });
+    });
+
+    container.querySelectorAll('[data-archive-trip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        archiveTripById(btn.dataset.archiveTrip);
       });
     });
 
@@ -4650,6 +4848,7 @@
     }
 
     renderMonthlyFinancialSummary(vehicle);
+    updateArchivedTripsBadge();
     renderDay1Checklist();
     renderBatteryTracker(vehicle);
     renderDigitalGlovebox(vehicle);
@@ -4964,7 +5163,7 @@
   function buildBackupPayload() {
     return {
       ...state,
-      schemaVersion: '2.2.0',
+      schemaVersion: '2.3.0',
       exportedAt: new Date().toISOString(),
       k_custom_stations: loadCustomStations(),
       k_custom_cameras: loadCustomCameras(),
@@ -4984,34 +5183,56 @@
       ...rest
     } = parsed;
 
-    // v2.2.0 Restore all app_logs_income_{carId} collections cleanly into LocalStorage
+    // v2.3.0 Atomic snapshot & rollback guard for income logs and core state integrity
+    const prevIncomeSnapshot = collectAllIncomeLogsForExport();
+    const prevStateSnapshot = deepClone(state);
     const coreState = {};
+    const pendingIncomeEntries = [];
+
     Object.keys(rest).forEach((key) => {
       if (key.startsWith(INCOME_STORAGE_PREFIX) && Array.isArray(rest[key])) {
         const carId = key.slice(INCOME_STORAGE_PREFIX.length);
-        saveIncomeLogs(carId, rest[key]);
+        if (carId) {
+          pendingIncomeEntries.push([carId, deduplicateIncomeRecords(rest[key])]);
+        }
       } else {
         coreState[key] = rest[key];
       }
     });
 
-    state = sanitizeLegacyState(coreState);
-    if (Array.isArray(importedCustomStations)) {
-      saveCustomStations(importedCustomStations);
-    }
-    if (Array.isArray(importedCustomCameras)) {
-      saveCustomCameras(importedCustomCameras);
-    }
-    if (importedPresetRates && typeof importedPresetRates === 'object') {
-      savePresetRates(importedPresetRates);
-      syncPresetRatesUi();
-    }
-    isFirstRunNeedsOnboarding = false;
     try {
-      window.localStorage.setItem(ONBOARDED_KEY, 'true');
-    } catch (_) {}
-    saveState();
-    updateLiveSyncStatusUi();
+      for (const [carId, cleanList] of pendingIncomeEntries) {
+        if (!saveIncomeLogs(carId, cleanList)) {
+          throw new Error(`ไม่สามารถบันทึกข้อมูลรายรับของรถ ${carId} ได้`);
+        }
+      }
+
+      state = sanitizeLegacyState(coreState);
+      if (Array.isArray(importedCustomStations)) {
+        saveCustomStations(importedCustomStations);
+      }
+      if (Array.isArray(importedCustomCameras)) {
+        saveCustomCameras(importedCustomCameras);
+      }
+      if (importedPresetRates && typeof importedPresetRates === 'object') {
+        savePresetRates(importedPresetRates);
+        syncPresetRatesUi();
+      }
+      isFirstRunNeedsOnboarding = false;
+      try {
+        window.localStorage.setItem(ONBOARDED_KEY, 'true');
+      } catch (_) {}
+      saveState();
+      updateLiveSyncStatusUi();
+    } catch (err) {
+      // Roll back cleanly on failure so no half-imported income logs remain
+      state = prevStateSnapshot;
+      incomeLogsCache.clear();
+      Object.entries(prevIncomeSnapshot).forEach(([k, arr]) => {
+        saveIncomeLogs(k.slice(INCOME_STORAGE_PREFIX.length), arr);
+      });
+      throw err;
+    }
   }
 
   function exportJsonBackup() {
@@ -5614,17 +5835,76 @@
     showToast('👑 โหลดโปรไฟล์รถครูไก่ (เจ้าสีหมอก & เจ้านิล) พร้อมค่าไฟโฮมสเตย์เรียบร้อยแล้วครับ!');
   }
 
-  function openAddTripModal() {
+  function appendTripWaypointRow(wp = { name: '', targetKm: 200 }) {
+    const listEl = document.getElementById('at-waypoints-list');
+    if (!listEl) return;
+    const row = document.createElement('div');
+    row.className = 'at-waypoint-row grid grid-cols-12 gap-1.5 items-center';
+    row.innerHTML = `
+      <input type="text" class="cockpit-input text-xs col-span-7 at-wp-name" placeholder="ชื่อจุดแวะพัก / ภูมิภาค" value="${escapeHtml(wp.name || '')}" />
+      <input type="number" inputmode="decimal" min="0" step="10" class="cockpit-input tabular-nums text-xs col-span-3 at-wp-km" placeholder="กม." value="${Number(wp.targetKm) || 0}" />
+      <button type="button" class="btn-secondary text-xs px-0 col-span-2 min-h-[44px] text-rose-300 at-wp-remove" aria-label="ลบจุดแวะ">✕</button>
+    `;
+    row.querySelector('.at-wp-remove')?.addEventListener('click', () => row.remove());
+    listEl.appendChild(row);
+  }
+
+  function openAddTripModal(sourceTrip = null) {
+    const isDuplicate = Boolean(sourceTrip && typeof sourceTrip === 'object' && sourceTrip.name);
+    const titleEl = document.getElementById('addtrip-title');
+    const submitBtn = document.getElementById('btn-at-submit');
+    const nameEl = document.getElementById('at-name');
+    const subEl = document.getElementById('at-subtitle');
+    const targetEl = document.getElementById('at-target');
+    const doneEl = document.getElementById('at-done');
     const sel = document.getElementById('at-vehicle');
-    sel.innerHTML = state.vehicles
-      .map(
-        (v) =>
-          `<option value="${escapeHtml(v.id)}" ${v.id === state.activeVehicleId ? 'selected' : ''}>${escapeHtml(
-            v.name
-          )} (${escapeHtml(v.plate)})</option>`
-      )
-      .join('');
+    const wpList = document.getElementById('at-waypoints-list');
+
+    if (titleEl) titleEl.textContent = isDuplicate ? '📋 คัดลอกทริป (แก้ไขก่อนบันทึก)' : '🗺️ สร้างแผนทริปใหม่';
+    if (submitBtn) submitBtn.textContent = isDuplicate ? '💾 บันทึกทริปที่คัดลอก' : '💾 บันทึกทริป';
+
+    const preferredVehId = isDuplicate && sourceTrip.vehicleId ? sourceTrip.vehicleId : state.activeVehicleId;
+    if (sel) {
+      sel.innerHTML = state.vehicles
+        .map(
+          (v) =>
+            `<option value="${escapeHtml(v.id)}" ${v.id === preferredVehId ? 'selected' : ''}>${escapeHtml(
+              v.name
+            )} (${escapeHtml(v.plate)})</option>`
+        )
+        .join('');
+    }
+
+    if (nameEl) nameEl.value = isDuplicate ? `${sourceTrip.name} (สำเนา)` : '';
+    if (subEl) subEl.value = isDuplicate ? sourceTrip.subtitle || '' : '';
+    if (targetEl) targetEl.value = isDuplicate ? Number(sourceTrip.targetKm) || 1000 : 1000;
+    if (doneEl) doneEl.value = 0;
+
+    if (wpList) {
+      wpList.innerHTML = '';
+      if (isDuplicate && Array.isArray(sourceTrip.regions) && sourceTrip.regions.length > 0) {
+        sourceTrip.regions.forEach((r) => appendTripWaypointRow({ name: r.name, targetKm: r.targetKm }));
+      }
+    }
+
     openModal('modal-add-trip');
+    setTimeout(() => nameEl?.focus(), 120);
+  }
+
+  function updateMapControlsActivePill() {
+    const pill = document.getElementById('map-controls-active-pill');
+    if (!pill) return;
+    const hints = [];
+    if (copilotRadarEnabled) hints.push('🔊 เรดาร์');
+    if (currentMapFilter !== 'all') hints.push('กรองอยู่');
+    if (currentMapOperator !== 'all') hints.push(currentMapOperator.toUpperCase());
+    if (currentMapRegion !== 'all') hints.push('ภูมิภาค');
+    if (hints.length > 0) {
+      pill.textContent = hints.slice(0, 2).join(' • ');
+      pill.classList.remove('hidden');
+    } else {
+      pill.classList.add('hidden');
+    }
   }
 
   function renderAll() {
@@ -6394,6 +6674,41 @@
       });
     });
 
+    // v2.3.0 Smooth Collapsible Drawers (Map Controls & Trip Summary)
+    const toggleDrawer = (btnId, drawerId, onExpanded) => {
+      const btn = document.getElementById(btnId);
+      const drawer = document.getElementById(drawerId);
+      if (!btn || !drawer) return;
+      const nextOpen = !drawer.classList.contains('expanded');
+      drawer.classList.toggle('expanded', nextOpen);
+      drawer.setAttribute('aria-hidden', String(!nextOpen));
+      btn.setAttribute('aria-expanded', String(nextOpen));
+      if (nextOpen && typeof onExpanded === 'function') {
+        setTimeout(onExpanded, 290);
+      }
+    };
+
+    document.getElementById('btn-toggle-map-controls')?.addEventListener('click', () => {
+      toggleDrawer('btn-toggle-map-controls', 'map-controls-drawer', () => {
+        leafletMap?.invalidateSize?.();
+      });
+    });
+
+    document.getElementById('btn-toggle-trip-summary')?.addEventListener('click', () => {
+      toggleDrawer('btn-toggle-trip-summary', 'trip-summary-drawer', () => {
+        updateReimbursementCalculator();
+      });
+    });
+
+    document.getElementById('btn-open-archived-trips')?.addEventListener('click', () => {
+      renderArchivedTripsModal();
+      openModal('modal-archived-trips');
+    });
+
+    document.getElementById('btn-at-add-waypoint')?.addEventListener('click', () => {
+      appendTripWaypointRow({ name: '', targetKm: 200 });
+    });
+
     // Trips & Reimbursement Calculator
     document.getElementById('calc-distance')?.addEventListener('input', updateReimbursementCalculator);
     document.getElementById('calc-rate')?.addEventListener('input', updateReimbursementCalculator);
@@ -6403,13 +6718,23 @@
       updateReimbursementCalculator();
       showToast('ดึงค่าระยะทางทริป CBT 6 ภูมิภาค (5,000 กม.) แล้ว', 'info');
     });
-    document.getElementById('btn-open-add-trip')?.addEventListener('click', openAddTripModal);
+    document.getElementById('btn-open-add-trip')?.addEventListener('click', () => openAddTripModal(null));
     document.getElementById('form-add-trip')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = document.getElementById('at-name').value.trim();
       const targetKm = parseFloat(document.getElementById('at-target').value) || 1000;
       const completedKm = parseFloat(document.getElementById('at-done').value) || 0;
       if (!name) return;
+
+      const regions = [];
+      document.querySelectorAll('#at-waypoints-list .at-waypoint-row').forEach((row) => {
+        const wpName = row.querySelector('.at-wp-name')?.value.trim() || '';
+        const wpKm = parseFloat(row.querySelector('.at-wp-km')?.value) || 0;
+        if (wpName) {
+          regions.push({ name: wpName, targetKm: wpKm > 0 ? wpKm : 100, doneKm: 0 });
+        }
+      });
+
       state.trips.unshift({
         id: `trip-${Date.now()}`,
         name,
@@ -6419,7 +6744,8 @@
         completedKm,
         reimbursementRate: Number(state.settings?.reimbursementRate) || 4.0,
         status: completedKm >= targetKm ? 'completed' : 'active',
-        regions: []
+        archived: false,
+        regions
       });
       saveState();
       closeModal('modal-add-trip');

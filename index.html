@@ -188,115 +188,132 @@
     <!-- =====================================================================
          TAB 2: แผนที่ชาร์จ (GLANCEABLE CO-PILOT MAP)
          ===================================================================== -->
-    <section id="tab-map" class="tab-panel space-y-3.5" aria-label="แผนที่ชาร์จ">
+    <section id="tab-map" class="tab-panel space-y-3" aria-label="แผนที่ชาร์จ">
 
-      <!-- 15-Minute DC Fast Charge Countdown Timer -->
-      <div class="cockpit-card cockpit-card-accent p-3.5 space-y-2.5">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <span class="text-lg">⏱️</span>
-            <h2 class="text-sm font-extrabold">นับถอยหลัง DC</h2>
+      <!-- v2.3.0 Minimal Cockpit Top Bar: Single Settings/Filters Toggle + GPS -->
+      <div class="flex items-center gap-2">
+        <button id="btn-toggle-map-controls" type="button" class="collapse-toggle-btn flex-1" aria-expanded="false" aria-controls="map-controls-drawer">
+          <span class="flex items-center gap-2 min-w-0">
+            <span>⚙️ ตั้งค่า / ตัวกรอง</span>
+            <span id="radar-count-badge" class="text-[11px] font-bold text-sky-300 px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 tabular-nums shrink-0">0 จุด</span>
+            <span id="map-controls-active-pill" class="hidden text-[10px] font-extrabold text-emerald-300 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 shrink-0"></span>
+          </span>
+          <span class="collapse-chevron text-slate-300" aria-hidden="true">▼</span>
+        </button>
+        <button id="btn-map-center-gps" type="button" class="btn-secondary text-xs px-3 min-h-[46px] shrink-0 whitespace-nowrap">
+          📍 ตำแหน่งฉัน
+        </button>
+      </div>
+
+      <!-- High-Contrast Live Approach Warning Banner (Always visible when approaching speed camera) -->
+      <div id="copilot-alert-banner" class="hidden rounded-xl px-3 py-2 bg-red-950/95 border-2 border-red-400 text-white shadow-xl flex items-center justify-between gap-2">
+        <div id="copilot-alert-title" class="text-sm font-extrabold text-amber-300 leading-snug">⚠️ 500ม. • จำกัด 90</div>
+        <span id="copilot-alert-limit" class="mono-nums w-10 h-10 rounded-full bg-red-600 border-2 border-white flex items-center justify-center text-sm font-extrabold shrink-0">90</span>
+      </div>
+
+      <!-- v2.3.0 Collapsible Map Settings, Countdown DC & Filters Drawer (Collapsed by default) -->
+      <div id="map-controls-drawer" class="collapse-drawer" aria-hidden="true">
+        <div class="collapse-drawer-inner space-y-3">
+          <!-- 15-Minute DC Fast Charge Countdown Timer -->
+          <div class="cockpit-card cockpit-card-accent p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">⏱️</span>
+                <h2 class="text-sm font-extrabold">นับถอยหลัง DC</h2>
+              </div>
+              <div id="dc-timer-display" class="mono-nums text-3xl font-extrabold tracking-tight theme-text-primary">
+                15:00
+              </div>
+            </div>
+
+            <div class="progress-track">
+              <div id="dc-timer-progress" class="progress-fill" style="width: 100%; background: var(--fab-gradient);"></div>
+            </div>
+
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              <button id="btn-timer-start" type="button" class="btn-primary text-xs sm:text-sm col-span-2 sm:col-span-2">▶ เริ่ม</button>
+              <button id="btn-timer-reset" type="button" class="btn-secondary text-xs sm:text-sm">↺ รีเซ็ต</button>
+              <button type="button" class="btn-secondary text-xs timer-preset-btn" data-mins="15">15น.</button>
+              <button type="button" class="btn-secondary text-xs timer-preset-btn" data-mins="20">20น.</button>
+              <button type="button" class="btn-secondary text-xs timer-preset-btn" data-mins="30">30น.</button>
+            </div>
           </div>
-          <div id="dc-timer-display" class="mono-nums text-3xl font-extrabold tracking-tight theme-text-primary">
-            15:00
+
+          <!-- Corridor Filters, Sync, Custom Pins & Co-Pilot Radar -->
+          <div class="cockpit-card p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-300">🛠️ เครื่องมือแผนที่ &amp; ตัวกรอง</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="live-sync-status" class="hidden text-[11px] font-bold text-emerald-300 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35">✓ ล่าสุด</span>
+                <span id="custom-station-count-badge" class="hidden text-[11px] font-bold text-amber-300">⭐ 0</span>
+              </div>
+            </div>
+
+            <!-- Compact Map Action Toolbar (🔄 ซิงก์ | 📌 +ชาร์จ | 📸 +กล้อง) -->
+            <div class="grid grid-cols-3 gap-2">
+              <button id="btn-sync-live-stations" type="button" class="btn-secondary text-xs px-2 border-sky-400/40 bg-sky-500/15 text-sky-100">
+                🔄 ซิงก์
+              </button>
+              <button id="btn-add-custom-station" type="button" class="btn-secondary text-xs px-2 border-amber-400/45 bg-amber-500/15 text-amber-200">
+                📌 +ชาร์จ
+              </button>
+              <button id="btn-add-custom-camera" type="button" class="btn-secondary text-xs px-2 border-rose-400/45 bg-rose-500/15 text-rose-200">
+                📸 +กล้อง
+              </button>
+            </div>
+
+            <!-- Co-Pilot Radar Bar (🔊 เรดาร์ + 300ม. | 500ม. | 1,000ม.) -->
+            <div id="copilot-safety-bar" class="cockpit-subcard p-2.5 space-y-2 border-cyan-400/35">
+              <div class="flex items-center gap-2">
+                <button id="btn-toggle-radar" type="button" class="btn-secondary radar-btn-off text-xs px-3 min-h-[42px] shrink-0 whitespace-nowrap" aria-pressed="false">
+                  🔊 เรดาร์
+                </button>
+                <div id="radar-distance-pills" class="grid grid-cols-3 gap-1.5 flex-1">
+                  <button type="button" class="radar-dist-btn" data-radar-dist="300">300ม.</button>
+                  <button type="button" class="radar-dist-btn active" data-radar-dist="500">500ม.</button>
+                  <button type="button" class="radar-dist-btn" data-radar-dist="1000">1,000ม.</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Unified Glanceable Filter Chips (First chip strictly 🇹🇭 77 จังหวัด, #2 ⚡⚡ 150kW+) -->
+            <div id="map-filter-chips" class="chip-row map-chip-strip-top">
+              <button type="button" class="filter-chip active" data-filter="all">🇹🇭 77 จังหวัด</button>
+              <button type="button" class="filter-chip" data-filter="sweet-spot">⚡⚡ 150kW+</button>
+              <button type="button" class="filter-chip" data-filter="fast-hub">⚡ 120kW+</button>
+              <button type="button" class="filter-chip" data-filter="multi-stall">🔌 4+ หัว</button>
+              <button type="button" class="filter-chip" data-filter="inbound">▲ ขาขึ้น</button>
+              <button type="button" class="filter-chip" data-filter="outbound">▼ ขาล่อง</button>
+              <button type="button" class="filter-chip" data-filter="camera">📸 กล้อง</button>
+              <button type="button" class="filter-chip op-chip active" data-op="all">🏢 ทุกค่าย</button>
+              <button type="button" class="filter-chip op-chip" data-op="pluz"><span class="op-dot" style="background:#1e3a8a;border-color:#38bdf8;"></span>PluZ</button>
+              <button type="button" class="filter-chip op-chip" data-op="pea"><span class="op-dot" style="background:#581c87;border-color:#c084fc;"></span>PEA</button>
+              <button type="button" class="filter-chip op-chip" data-op="elex"><span class="op-dot" style="background:#9a3412;border-color:#fbbf24;"></span>EleX</button>
+              <button type="button" class="filter-chip op-chip" data-op="altervim"><span class="op-dot" style="background:#065f46;border-color:#34d399;"></span>Altervim</button>
+            </div>
+
+            <!-- Compact Region Quick-Jump Pills -->
+            <div id="map-region-chips" class="chip-row">
+              <button type="button" class="filter-chip active" data-region="all">ทั้งหมด</button>
+              <button type="button" class="filter-chip" data-region="south">🌴 ใต้</button>
+              <button type="button" class="filter-chip" data-region="north">🏔️ เหนือ</button>
+              <button type="button" class="filter-chip" data-region="isan">🌾 อีสาน</button>
+              <button type="button" class="filter-chip" data-region="east">🌊 ตะวันออก</button>
+              <button type="button" class="filter-chip" data-region="west-central">⛰️ ตะวันตก/กลาง</button>
+            </div>
           </div>
-        </div>
-
-        <div class="progress-track">
-          <div id="dc-timer-progress" class="progress-fill" style="width: 100%; background: var(--fab-gradient);"></div>
-        </div>
-
-        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
-          <button id="btn-timer-start" type="button" class="btn-primary text-xs sm:text-sm col-span-2 sm:col-span-2">▶ เริ่ม</button>
-          <button id="btn-timer-reset" type="button" class="btn-secondary text-xs sm:text-sm">↺ รีเซ็ต</button>
-          <button type="button" class="btn-secondary text-xs timer-preset-btn" data-mins="15">15น.</button>
-          <button type="button" class="btn-secondary text-xs timer-preset-btn" data-mins="20">20น.</button>
-          <button type="button" class="btn-secondary text-xs timer-preset-btn" data-mins="30">30น.</button>
         </div>
       </div>
 
-      <!-- Nationwide 77-Province Corridor Filter & Co-Pilot Controls -->
-      <div class="cockpit-card p-3.5 space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <h2 class="text-sm font-bold text-slate-50 truncate">🗺️ แผนที่ชาร์จ 77 จังหวัด</h2>
-            <span id="radar-count-badge" class="text-[11px] font-bold text-sky-300 px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 tabular-nums shrink-0">0 จุด</span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <span id="live-sync-status" class="hidden text-[11px] font-bold text-emerald-300 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35">✓ ล่าสุด</span>
-            <span id="custom-station-count-badge" class="hidden text-[11px] font-bold text-amber-300">⭐ 0</span>
-            <button id="btn-map-center-gps" type="button" class="btn-secondary text-xs px-2.5 min-h-[40px]">
-              📍 ตำแหน่งฉัน
-            </button>
-          </div>
-        </div>
-
-        <!-- Province / Station Quick-Search Bar (v1.9.4 Solid Opaque Stacking Context) -->
+      <!-- Minimal Cockpit Map Card (Quick Search + Full Interactive Map immediately visible) -->
+      <div class="cockpit-card p-3 space-y-2.5">
+        <!-- Province / Station Quick-Search Bar (Solid Opaque Stacking Context) -->
         <div id="map-search-wrapper" class="map-search-wrapper">
           <div class="flex gap-2">
             <input id="map-province-search" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" class="cockpit-input search-province-input text-sm flex-1 border-slate-700 text-slate-50 placeholder-slate-400" placeholder="🔍 ค้นหาจังหวัด / สาขา / ค่าย..." />
             <button id="btn-clear-province-search" type="button" class="hidden btn-secondary px-3 text-xs shrink-0" aria-label="ล้างคำค้นหา">✕</button>
           </div>
           <div id="map-province-results" class="search-suggestions hidden" role="listbox" aria-label="ผลการค้นหา"></div>
-        </div>
-
-        <!-- v2.0.1 Compact Map Action Toolbar (🔄 ซิงก์ | 📌 +ชาร์จ | 📸 +กล้อง) -->
-        <div class="grid grid-cols-3 gap-2">
-          <button id="btn-sync-live-stations" type="button" class="btn-secondary text-xs px-2 border-sky-400/40 bg-sky-500/15 text-sky-100">
-            🔄 ซิงก์
-          </button>
-          <button id="btn-add-custom-station" type="button" class="btn-secondary text-xs px-2 border-amber-400/45 bg-amber-500/15 text-amber-200">
-            📌 +ชาร์จ
-          </button>
-          <button id="btn-add-custom-camera" type="button" class="btn-secondary text-xs px-2 border-rose-400/45 bg-rose-500/15 text-rose-200">
-            📸 +กล้อง
-          </button>
-        </div>
-
-        <!-- v2.0.1 Compact Co-Pilot Radar Bar (🔊 เรดาร์ + 300ม. | 500ม. | 1,000ม.) -->
-        <div id="copilot-safety-bar" class="cockpit-subcard p-2.5 space-y-2 border-cyan-400/35">
-          <!-- High-Contrast Live Approach Warning Banner -->
-          <div id="copilot-alert-banner" class="hidden rounded-xl px-3 py-2 bg-red-950/95 border-2 border-red-400 text-white shadow-xl flex items-center justify-between gap-2">
-            <div id="copilot-alert-title" class="text-sm font-extrabold text-amber-300 leading-snug">⚠️ 500ม. • จำกัด 90</div>
-            <span id="copilot-alert-limit" class="mono-nums w-10 h-10 rounded-full bg-red-600 border-2 border-white flex items-center justify-center text-sm font-extrabold shrink-0">90</span>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button id="btn-toggle-radar" type="button" class="btn-secondary radar-btn-off text-xs px-3 min-h-[42px] shrink-0 whitespace-nowrap" aria-pressed="false">
-              🔊 เรดาร์
-            </button>
-            <div id="radar-distance-pills" class="grid grid-cols-3 gap-1.5 flex-1">
-              <button type="button" class="radar-dist-btn" data-radar-dist="300">300ม.</button>
-              <button type="button" class="radar-dist-btn active" data-radar-dist="500">500ม.</button>
-              <button type="button" class="radar-dist-btn" data-radar-dist="1000">1,000ม.</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- v2.1.0 Unified Glanceable Filter Chips (First chip strictly 🇹🇭 77 จังหวัด, #2 ⚡⚡ 150kW+ Sweet Spot) -->
-        <div id="map-filter-chips" class="chip-row map-chip-strip-top">
-          <button type="button" class="filter-chip active" data-filter="all">🇹🇭 77 จังหวัด</button>
-          <button type="button" class="filter-chip" data-filter="sweet-spot">⚡⚡ 150kW+</button>
-          <button type="button" class="filter-chip" data-filter="fast-hub">⚡ 120kW+</button>
-          <button type="button" class="filter-chip" data-filter="multi-stall">🔌 4+ หัว</button>
-          <button type="button" class="filter-chip" data-filter="inbound">▲ ขาขึ้น</button>
-          <button type="button" class="filter-chip" data-filter="outbound">▼ ขาล่อง</button>
-          <button type="button" class="filter-chip" data-filter="camera">📸 กล้อง</button>
-          <button type="button" class="filter-chip op-chip active" data-op="all">🏢 ทุกค่าย</button>
-          <button type="button" class="filter-chip op-chip" data-op="pluz"><span class="op-dot" style="background:#1e3a8a;border-color:#38bdf8;"></span>PluZ</button>
-          <button type="button" class="filter-chip op-chip" data-op="pea"><span class="op-dot" style="background:#581c87;border-color:#c084fc;"></span>PEA</button>
-          <button type="button" class="filter-chip op-chip" data-op="elex"><span class="op-dot" style="background:#9a3412;border-color:#fbbf24;"></span>EleX</button>
-          <button type="button" class="filter-chip op-chip" data-op="altervim"><span class="op-dot" style="background:#065f46;border-color:#34d399;"></span>Altervim</button>
-        </div>
-
-        <!-- Compact Region Quick-Jump Pills -->
-        <div id="map-region-chips" class="chip-row">
-          <button type="button" class="filter-chip active" data-region="all">ทั้งหมด</button>
-          <button type="button" class="filter-chip" data-region="south">🌴 ใต้</button>
-          <button type="button" class="filter-chip" data-region="north">🏔️ เหนือ</button>
-          <button type="button" class="filter-chip" data-region="isan">🌾 อีสาน</button>
-          <button type="button" class="filter-chip" data-region="east">🌊 ตะวันออก</button>
-          <button type="button" class="filter-chip" data-region="west-central">⛰️ ตะวันตก/กลาง</button>
         </div>
 
         <!-- Tap-to-Find Dynamic Radius Search Status Bar -->
@@ -312,7 +329,7 @@
           </div>
         </div>
 
-        <!-- Leaflet Interactive Map + v2.0.1 Glanceable HUD & Legend Overlays -->
+        <!-- Leaflet Interactive Map + Glanceable HUD & Legend Overlays -->
         <div class="relative map-stage-wrapper">
           <div id="radar-map"></div>
 
@@ -385,58 +402,69 @@
     </section>
 
     <!-- =====================================================================
-         TAB 4: ทริป / คาร์บอน (TRIPS, REIMBURSEMENT & TCO)
+         TAB 4: ทริป / คาร์บอน (TRIPS, REIMBURSEMENT & TCO — v2.3.0 MINIMAL COCKPIT)
          ===================================================================== -->
-    <section id="tab-trips" class="tab-panel space-y-4" aria-label="ทริปและคาร์บอน">
+    <section id="tab-trips" class="tab-panel space-y-3.5" aria-label="ทริปและคาร์บอน">
 
-      <!-- CO2 Emission Offset Hero Counter -->
-      <div id="trips-co2-hero" class="cockpit-card cockpit-card-accent p-5">
-        <!-- Rendered dynamically -->
-      </div>
-
-      <!-- Government Reimbursement Rate Calculator (4 THB/km) -->
-      <div class="cockpit-card p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-extrabold">🧾 เรตราชการ 4฿/กม.</h2>
-          <button id="btn-calc-from-cbt" type="button" class="btn-secondary text-xs px-3">
-            5,000 กม.
-          </button>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label for="calc-distance" class="block text-xs font-semibold text-slate-300 mb-1">ระยะทาง (กม.)</label>
-            <input id="calc-distance" type="number" inputmode="decimal" step="10" min="0" value="5000" class="cockpit-input tabular-nums" />
-          </div>
-          <div>
-            <label for="calc-rate" class="block text-xs font-semibold text-slate-300 mb-1">เรต (฿/กม.)</label>
-            <input id="calc-rate" type="number" inputmode="decimal" step="0.5" min="0" value="4" class="cockpit-input tabular-nums" />
-          </div>
-        </div>
-
-        <div id="reimbursement-result" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <!-- Rendered dynamically -->
-        </div>
-      </div>
-
-      <!-- Interactive TCO Comparison Chart -->
-      <div class="cockpit-card p-4 space-y-2.5">
-        <h2 class="text-sm font-extrabold">📊 เทียบต้นทุน EV vs น้ำมัน</h2>
-        <div class="h-60 relative">
-          <canvas id="tco-comparison-chart"></canvas>
-        </div>
-      </div>
-
-      <!-- Multi-Region Campaign Manager -->
+      <!-- Multi-Region Campaign Manager (Primary Expanded View) -->
       <div class="cockpit-card p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-sm font-extrabold">🗺️ แผนทริป</h2>
+          <h2 class="text-sm sm:text-base font-extrabold">🗺️ แผนทริป</h2>
           <button id="btn-open-add-trip" type="button" class="btn-primary text-xs px-3.5">
             + เพิ่มทริป
           </button>
         </div>
         <div id="trips-campaign-list" class="space-y-3">
           <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- v2.3.0 Single Toggle Button for Collapsible Summary Details (Government Rate & Cost Comparison) -->
+      <button id="btn-toggle-trip-summary" type="button" class="collapse-toggle-btn" aria-expanded="false" aria-controls="trip-summary-drawer">
+        <span>📊 รายละเอียดสรุป (เรตราชการ &amp; เทียบต้นทุน)</span>
+        <span class="collapse-chevron text-slate-300" aria-hidden="true">▼</span>
+      </button>
+
+      <!-- Collapsible Summary Details Drawer (Collapsed by default) -->
+      <div id="trip-summary-drawer" class="collapse-drawer" aria-hidden="true">
+        <div class="collapse-drawer-inner space-y-3.5">
+          <!-- CO2 Emission Offset Hero Counter -->
+          <div id="trips-co2-hero" class="cockpit-card cockpit-card-accent p-5">
+            <!-- Rendered dynamically -->
+          </div>
+
+          <!-- Government Reimbursement Rate Calculator (4 THB/km) -->
+          <div class="cockpit-card p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-extrabold">🧾 เรตราชการ 4฿/กม.</h2>
+              <button id="btn-calc-from-cbt" type="button" class="btn-secondary text-xs px-3">
+                5,000 กม.
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="calc-distance" class="block text-xs font-semibold text-slate-300 mb-1">ระยะทาง (กม.)</label>
+                <input id="calc-distance" type="number" inputmode="decimal" step="10" min="0" value="5000" class="cockpit-input tabular-nums" />
+              </div>
+              <div>
+                <label for="calc-rate" class="block text-xs font-semibold text-slate-300 mb-1">เรต (฿/กม.)</label>
+                <input id="calc-rate" type="number" inputmode="decimal" step="0.5" min="0" value="4" class="cockpit-input tabular-nums" />
+              </div>
+            </div>
+
+            <div id="reimbursement-result" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- Interactive TCO Comparison Chart -->
+          <div class="cockpit-card p-4 space-y-2.5">
+            <h2 class="text-sm font-extrabold">📊 เทียบต้นทุน EV vs น้ำมัน</h2>
+            <div class="h-60 relative">
+              <canvas id="tco-comparison-chart"></canvas>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -581,6 +609,11 @@
           </button>
         </form>
       </div>
+
+      <!-- v2.3.0 Archived Trips Access + Share QR & Support -->
+      <button id="btn-open-archived-trips" type="button" class="btn-secondary w-full text-xs sm:text-sm border-amber-400/40 bg-amber-500/10 text-amber-200">
+        📦 คลังทริปที่เก็บถาวร (Archive) <span id="archived-trips-badge" class="ml-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[11px] font-extrabold tabular-nums">0</span>
+      </button>
 
       <!-- v1.8.3 In-App Share QR & v1.8.1 Support -->
       <div class="grid grid-cols-2 gap-2.5">
@@ -1016,7 +1049,7 @@
   </div>
 
   <!-- =======================================================================
-       MODAL 5: ADD TRIP CAMPAIGN
+       MODAL 5: ADD / DUPLICATE TRIP CAMPAIGN (WITH WAYPOINTS EDITOR — v2.3.0)
        ======================================================================= -->
   <div id="modal-add-trip" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addtrip-title">
     <div class="modal-sheet space-y-4">
@@ -1047,8 +1080,37 @@
           <label for="at-vehicle" class="block text-xs font-semibold text-slate-300 mb-1">รถหลักสำหรับทริปนี้</label>
           <select id="at-vehicle" class="cockpit-input"></select>
         </div>
-        <button type="submit" class="btn-primary w-full">เพิ่มทริปเข้าสู่ระบบ</button>
+
+        <!-- v2.3.0 Editable Waypoints / Regions List (for New & Duplicated Trips) -->
+        <div class="cockpit-subcard p-3 space-y-2 border-sky-400/25">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-sky-300">📍 จุดแวะพัก / ช่วงเส้นทาง (Waypoints)</span>
+            <button id="btn-at-add-waypoint" type="button" class="btn-secondary text-[11px] px-2.5 min-h-[36px]">
+              + เพิ่มจุดแวะ
+            </button>
+          </div>
+          <div id="at-waypoints-list" class="space-y-2">
+            <!-- Rendered dynamically when creating/duplicating -->
+          </div>
+        </div>
+
+        <button id="btn-at-submit" type="submit" class="btn-primary w-full">💾 บันทึกทริป</button>
       </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 5B: ARCHIVED TRIPS VAULT (#modal-archived-trips — v2.3.0)
+       ======================================================================= -->
+  <div id="modal-archived-trips" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="archived-trips-title">
+    <div class="modal-sheet space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="archived-trips-title" class="text-lg font-extrabold text-amber-300">📦 คลังทริปที่เก็บถาวร</h3>
+        <button type="button" class="btn-secondary px-3 modal-close-btn" data-close="modal-archived-trips" aria-label="ปิด">✕</button>
+      </div>
+      <div id="archived-trips-list" class="space-y-3">
+        <!-- Rendered dynamically by app.js -->
+      </div>
     </div>
   </div>
 
